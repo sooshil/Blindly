@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,17 +51,39 @@ fun MeasurementScreen(
     onSaveMeasurement: (WindowMeasurement) -> Unit,
     onClearMeasurement: () -> Unit
 ) {
-    var topWidth by remember { mutableStateOf(window.measurement.topWidth) }
-    var middleWidth by remember { mutableStateOf(window.measurement.middleWidth) }
-    var bottomWidth by remember { mutableStateOf(window.measurement.bottomWidth) }
+    var topWidthSixteenths by rememberSaveable(window.id) {
+        mutableStateOf(window.measurement.topWidth?.totalSixteenths)
+    }
+    var middleWidthSixteenths by rememberSaveable(window.id) {
+        mutableStateOf(window.measurement.middleWidth?.totalSixteenths)
+    }
+    var bottomWidthSixteenths by rememberSaveable(window.id) {
+        mutableStateOf(window.measurement.bottomWidth?.totalSixteenths)
+    }
 
-    var leftHeight by remember { mutableStateOf(window.measurement.leftHeight) }
-    var centerHeight by remember { mutableStateOf(window.measurement.centerHeight) }
-    var rightHeight by remember { mutableStateOf(window.measurement.rightHeight) }
+    var leftHeightSixteenths by rememberSaveable(window.id) {
+        mutableStateOf(window.measurement.leftHeight?.totalSixteenths)
+    }
+    var centerHeightSixteenths by rememberSaveable(window.id) {
+        mutableStateOf(window.measurement.centerHeight?.totalSixteenths)
+    }
+    var rightHeightSixteenths by rememberSaveable(window.id) {
+        mutableStateOf(window.measurement.rightHeight?.totalSixteenths)
+    }
 
-    var showClearConfirmDialog by remember { mutableStateOf(false) }
+    var showClearConfirmDialog by rememberSaveable(window.id) { mutableStateOf(false) }
 
-    var depth by remember { mutableStateOf(window.measurement.depth) }
+    var depthSixteenths by rememberSaveable(window.id) {
+        mutableStateOf(window.measurement.depth?.totalSixteenths)
+    }
+
+    val topWidth = topWidthSixteenths?.let(::MeasurementValue)
+    val middleWidth = middleWidthSixteenths?.let(::MeasurementValue)
+    val bottomWidth = bottomWidthSixteenths?.let(::MeasurementValue)
+    val leftHeight = leftHeightSixteenths?.let(::MeasurementValue)
+    val centerHeight = centerHeightSixteenths?.let(::MeasurementValue)
+    val rightHeight = rightHeightSixteenths?.let(::MeasurementValue)
+    val depth = depthSixteenths?.let(::MeasurementValue)
 
     val measurement = WindowMeasurement(
         topWidth = topWidth,
@@ -78,13 +101,13 @@ fun MeasurementScreen(
     val hasSavedMeasurement = window.measurement != WindowMeasurement()
 
     fun clearDraftMeasurement() {
-        topWidth = null
-        middleWidth = null
-        bottomWidth = null
-        leftHeight = null
-        centerHeight = null
-        rightHeight = null
-        depth = null
+        topWidthSixteenths = null
+        middleWidthSixteenths = null
+        bottomWidthSixteenths = null
+        leftHeightSixteenths = null
+        centerHeightSixteenths = null
+        rightHeightSixteenths = null
+        depthSixteenths = null
     }
 
     AppScaffold(
@@ -103,19 +126,19 @@ fun MeasurementScreen(
             MeasurementInput(
                 label = "Top Width",
                 value = topWidth,
-                onValueChange = { topWidth = it }
+                onValueChange = { topWidthSixteenths = it?.totalSixteenths }
             )
 
             MeasurementInput(
                 label = "Middle Width",
                 value = middleWidth,
-                onValueChange = { middleWidth = it }
+                onValueChange = { middleWidthSixteenths = it?.totalSixteenths }
             )
 
             MeasurementInput(
                 label = "Bottom Width",
                 value = bottomWidth,
-                onValueChange = { bottomWidth = it }
+                onValueChange = { bottomWidthSixteenths = it?.totalSixteenths }
             )
         }
 
@@ -123,19 +146,19 @@ fun MeasurementScreen(
             MeasurementInput(
                 label = "Left Height",
                 value = leftHeight,
-                onValueChange = { leftHeight = it }
+                onValueChange = { leftHeightSixteenths = it?.totalSixteenths }
             )
 
             MeasurementInput(
                 label = "Center Height",
                 value = centerHeight,
-                onValueChange = { centerHeight = it }
+                onValueChange = { centerHeightSixteenths = it?.totalSixteenths }
             )
 
             MeasurementInput(
                 label = "Right Height",
                 value = rightHeight,
-                onValueChange = { rightHeight = it }
+                onValueChange = { rightHeightSixteenths = it?.totalSixteenths }
             )
         }
 
@@ -143,7 +166,7 @@ fun MeasurementScreen(
             MeasurementInput(
                 label = "Window Depth",
                 value = depth,
-                onValueChange = { depth = it }
+                onValueChange = { depthSixteenths = it?.totalSixteenths }
             )
         }
 
