@@ -4,13 +4,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.room.Room
 import com.sukajee.blindly.data.local.database.BlindlyDatabase
-import com.sukajee.blindly.ui.BlindlyApp
+import com.sukajee.blindly.data.repository.BlindlyRepository
+import com.sukajee.blindly.ui.navigation.BlindlyNavigation
 import com.sukajee.blindly.ui.theme.BlindlyTheme
 import com.sukajee.blindly.ui.viewmodel.BlindlyViewModel
-import com.sukajee.blindly.data.repository.BlindlyRepository
-import kotlin.getValue
 
 class MainActivity : ComponentActivity() {
     private val database by lazy {
@@ -34,9 +37,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BlindlyTheme {
-                BlindlyApp(
-                    viewModel = viewModel
-                )
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    BlindlyNavigation(viewModel = viewModel)
+                }
             }
         }
     }

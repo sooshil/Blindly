@@ -47,13 +47,13 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.sukajee.blindly.core.model.WindowType
-import com.sukajee.blindly.ui.MeasurementScreen
-import com.sukajee.blindly.ui.ProjectDetailsScreen
-import com.sukajee.blindly.ui.ProjectHomeScreen
-import com.sukajee.blindly.ui.ReviewScreen
-import com.sukajee.blindly.ui.RoomListScreen
-import com.sukajee.blindly.ui.SettingsScreen
-import com.sukajee.blindly.ui.WindowListScreen
+import com.sukajee.blindly.ui.screens.MeasurementScreen
+import com.sukajee.blindly.ui.screens.ProjectDetailsScreen
+import com.sukajee.blindly.ui.screens.ProjectHomeScreen
+import com.sukajee.blindly.ui.screens.ReviewScreen
+import com.sukajee.blindly.ui.screens.RoomListScreen
+import com.sukajee.blindly.ui.screens.SettingsScreen
+import com.sukajee.blindly.ui.screens.WindowListScreen
 import com.sukajee.blindly.ui.viewmodel.BlindlyUiState
 import com.sukajee.blindly.ui.viewmodel.BlindlyViewModel
 
