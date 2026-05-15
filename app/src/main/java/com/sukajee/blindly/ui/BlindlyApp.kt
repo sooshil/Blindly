@@ -1,0 +1,952 @@
+package com.sukajee.blindly.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.sukajee.blindly.core.measurement.InsideMountCalculator
+import com.sukajee.blindly.core.measurement.MeasurementValidator
+import com.sukajee.blindly.core.measurement.MeasurementValue
+import com.sukajee.blindly.core.measurement.WindowMeasurement
+import com.sukajee.blindly.core.model.BlindWindow
+import com.sukajee.blindly.core.model.Floor
+import com.sukajee.blindly.core.model.Room
+import com.sukajee.blindly.core.model.WindowStatus
+import com.sukajee.blindly.core.model.WindowType
+import com.sukajee.blindly.ui.viewmodel.BlindlyUiState
+import com.sukajee.blindly.ui.viewmodel.BlindlyViewModel
+
+@Composable
+fun BlindlyApp(
+    viewModel: BlindlyViewModel
+) {
+    MaterialTheme(
+        colorScheme = lightColorScheme()
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            BlindlyRoot(viewModel = viewModel)
+        }
+    }
+}
+
+private sealed interface Screen {
+    data object ProjectHome : Screen
+    data class Rooms(val floorId: String) : Screen
+    data class Windows(val roomId: String) : Screen
+    data class Measurement(val windowId: String) : Screen
+}
+
+@Composable
+private fun BlindlyRoot(
+    viewModel: BlindlyViewModel
+) {
+    val state by viewModel.uiState.collectAsState()
+
+    var screen by remember {
+        mutableStateOf<Screen>(Screen.ProjectHome)
+    }
+
+    when (val current = screen) {
+        Screen.ProjectHome -> ProjectHomeScreen(
+            state = state,
+            onAddFloor = viewModel::addFloor,
+            onOpenFloor = { floor ->
+                screen = Screen.Rooms(floor.id)
+            }
+        )
+
+        is Screen.Rooms -> {
+            val floor = state.floors.firstOrNull { it.id == current.floorId }
+
+            if (floor == null) {
+                screen = Screen.ProjectHome
+            } else {
+                RoomListScreen(
+                    floor = floor,
+                    rooms = state.rooms.filter { it.floorId == floor.id },
+                    windows = state.windows,
+                    onBack = { screen = Screen.ProjectHome },
+                    onAddRoom = { roomName ->
+                        viewModel.addRoom(
+                            floorId = floor.id,
+                            name = roomName
+                        )
+                    },
+                    onOpenRoom = { room ->
+                        screen = Screen.Windows(room.id)
+                    }
+                )
+            }
+        }
+
+        is Screen.Windows -> {
+            val room = state.rooms.firstOrNull { it.id == current.roomId }
+            val floor = room?.let { r -> state.floors.firstOrNull { it.id == r.floorId } }
+
+            if (room == null || floor == null) {
+                screen = Screen.ProjectHome
+            } else {
+                WindowListScreen(
+                    floor = floor,
+                    room = room,
+                    windows = state.windows.filter { it.roomId == room.id },
+                    onBack = { screen = Screen.Rooms(room.floorId) },
+                    onAddStandardWindow = {
+                        viewModel.addStandardWindow(room.id)
+                    },
+                    onAddBayWindow = {
+                        viewModel.addThreePanelBayWindow(room.id)
+                    },
+                    onOpenWindow = { window ->
+                        screen = Screen.Measurement(window.id)
+                    }
+                )
+            }
+        }
+
+        is Screen.Measurement -> {
+            val window = state.windows.firstOrNull { it.id == current.windowId }
+            val room = window?.let { w -> state.rooms.firstOrNull { it.id == w.roomId } }
+
+            if (window == null || room == null) {
+                screen = Screen.ProjectHome
+            } else {
+                MeasurementScreen(
+                    window = window,
+                    room = room,
+                    onBack = { screen = Screen.Windows(room.id) },
+                    onSaveMeasurement = { measurement ->
+                        viewModel.saveMeasurement(
+                            window = window,
+                            measurement = measurement
+                        )
+
+                        screen = Screen.Windows(room.id)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProjectHomeScreen(
+    state: BlindlyUiState,
+    onAddFloor: (String) -> Unit,
+    onOpenFloor: (Floor) -> Unit
+) {
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    val totalRooms = state.rooms.size
+    val totalWindows = state.windows.count { it.windowType != WindowType.BAY }
+    val readyCount = state.windows.count { it.status == WindowStatus.READY_TO_ORDER }
+    val reviewCount = state.windows.count { it.status == WindowStatus.NEEDS_REVIEW }
+
+    AppScaffold(
+        title = "Blindly",
+        subtitle = state.project.name
+    ) {
+        SummaryCard(
+            totalRooms = totalRooms,
+            totalWindows = totalWindows,
+            readyCount = readyCount,
+            reviewCount = reviewCount
+        )
+
+        SectionTitle("Floors")
+
+        state.floors.forEach { floor ->
+            val roomCount = state.rooms.count { it.floorId == floor.id }
+            val floorWindowCount = state.windows.count { window ->
+                val room = state.rooms.firstOrNull { it.id == window.roomId }
+                room?.floorId == floor.id && window.windowType != WindowType.BAY
+            }
+
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onOpenFloor(floor) }
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = floor.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        text = "$roomCount rooms • $floorWindowCount windows",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { showAddDialog = true }
+        ) {
+            Text("Add Floor")
+        }
+    }
+
+    if (showAddDialog) {
+        AddNameDialog(
+            title = "Add Floor",
+            label = "Floor name",
+            initialValue = "",
+            onDismiss = { showAddDialog = false },
+            onConfirm = { name ->
+                onAddFloor(name)
+                showAddDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun RoomListScreen(
+    floor: Floor,
+    rooms: List<Room>,
+    windows: List<BlindWindow>,
+    onBack: () -> Unit,
+    onAddRoom: (String) -> Unit,
+    onOpenRoom: (Room) -> Unit
+) {
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    AppScaffold(
+        title = floor.name,
+        subtitle = "Rooms",
+        onBack = onBack
+    ) {
+        if (rooms.isEmpty()) {
+            EmptyState(
+                title = "No rooms yet",
+                message = "Add rooms such as Living Room, Kitchen, Bedroom, or Office."
+            )
+        }
+
+        rooms.forEach { room ->
+            val roomWindows = windows.filter {
+                it.roomId == room.id && it.windowType != WindowType.BAY
+            }
+
+            val readyCount = roomWindows.count {
+                it.status == WindowStatus.READY_TO_ORDER
+            }
+
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onOpenRoom(room) }
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = room.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        text = "${roomWindows.size} windows • $readyCount ready",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { showAddDialog = true }
+        ) {
+            Text("Add Room")
+        }
+    }
+
+    if (showAddDialog) {
+        AddNameDialog(
+            title = "Add Room",
+            label = "Room name",
+            initialValue = "",
+            onDismiss = { showAddDialog = false },
+            onConfirm = { name ->
+                onAddRoom(name)
+                showAddDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun WindowListScreen(
+    floor: Floor,
+    room: Room,
+    windows: List<BlindWindow>,
+    onBack: () -> Unit,
+    onAddStandardWindow: () -> Unit,
+    onAddBayWindow: () -> Unit,
+    onOpenWindow: (BlindWindow) -> Unit
+) {
+    AppScaffold(
+        title = room.name,
+        subtitle = floor.name,
+        onBack = onBack
+    ) {
+        if (windows.isEmpty()) {
+            EmptyState(
+                title = "No windows yet",
+                message = "Add a standard window or a 3-panel bay window."
+            )
+        }
+
+        val parentWindows = windows
+            .filter { it.parentWindowId == null }
+            .sortedBy { it.sortOrder }
+
+        parentWindows.forEach { window ->
+            if (window.windowType == WindowType.BAY) {
+                BayWindowCard(
+                    bayWindow = window,
+                    panels = windows
+                        .filter { it.parentWindowId == window.id }
+                        .sortedBy { it.sortOrder },
+                    onOpenPanel = onOpenWindow
+                )
+            } else {
+                WindowCard(
+                    window = window,
+                    onClick = { onOpenWindow(window) }
+                )
+            }
+        }
+
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onAddStandardWindow
+        ) {
+            Text("Add Standard Window")
+        }
+
+        OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onAddBayWindow
+        ) {
+            Text("Add 3-Panel Bay Window")
+        }
+    }
+}
+
+@Composable
+private fun MeasurementScreen(
+    window: BlindWindow,
+    room: Room,
+    onBack: () -> Unit,
+    onSaveMeasurement: (WindowMeasurement) -> Unit
+) {
+    var topWidth by remember { mutableStateOf(window.measurement.topWidth) }
+    var middleWidth by remember { mutableStateOf(window.measurement.middleWidth) }
+    var bottomWidth by remember { mutableStateOf(window.measurement.bottomWidth) }
+
+    var leftHeight by remember { mutableStateOf(window.measurement.leftHeight) }
+    var centerHeight by remember { mutableStateOf(window.measurement.centerHeight) }
+    var rightHeight by remember { mutableStateOf(window.measurement.rightHeight) }
+
+    var depth by remember { mutableStateOf(window.measurement.depth) }
+
+    val measurement = WindowMeasurement(
+        topWidth = topWidth,
+        middleWidth = middleWidth,
+        bottomWidth = bottomWidth,
+        leftHeight = leftHeight,
+        centerHeight = centerHeight,
+        rightHeight = rightHeight,
+        depth = depth
+    )
+
+    val suggestion = InsideMountCalculator.calculate(measurement)
+    val warnings = MeasurementValidator.validateInsideMount(measurement)
+
+    AppScaffold(
+        title = window.label,
+        subtitle = "${room.name} • Inside Mount",
+        onBack = onBack
+    ) {
+        MeasurementGroupCard(title = "Width") {
+            MeasurementInput(
+                label = "Top Width",
+                value = topWidth,
+                onValueChange = { topWidth = it }
+            )
+
+            MeasurementInput(
+                label = "Middle Width",
+                value = middleWidth,
+                onValueChange = { middleWidth = it }
+            )
+
+            MeasurementInput(
+                label = "Bottom Width",
+                value = bottomWidth,
+                onValueChange = { bottomWidth = it }
+            )
+        }
+
+        MeasurementGroupCard(title = "Height") {
+            MeasurementInput(
+                label = "Left Height",
+                value = leftHeight,
+                onValueChange = { leftHeight = it }
+            )
+
+            MeasurementInput(
+                label = "Center Height",
+                value = centerHeight,
+                onValueChange = { centerHeight = it }
+            )
+
+            MeasurementInput(
+                label = "Right Height",
+                value = rightHeight,
+                onValueChange = { rightHeight = it }
+            )
+        }
+
+        MeasurementGroupCard(title = "Depth") {
+            MeasurementInput(
+                label = "Window Depth",
+                value = depth,
+                onValueChange = { depth = it }
+            )
+        }
+
+        SuggestionCard(
+            suggestedWidth = suggestion.suggestedWidth,
+            suggestedHeight = suggestion.suggestedHeight
+        )
+
+        WarningCard(warnings = warnings)
+
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                onSaveMeasurement(measurement)
+            }
+        ) {
+            Text("Save Measurement")
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun BayWindowCard(
+    bayWindow: BlindWindow,
+    panels: List<BlindWindow>,
+    onOpenPanel: (BlindWindow) -> Unit
+) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = bayWindow.label,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                text = "Bay Window • ${panels.size} panels",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            panels.forEach { panel ->
+                WindowCard(
+                    window = panel,
+                    onClick = { onOpenPanel(panel) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WindowCard(
+    window: BlindWindow,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        colors = CardDefaults.cardColors(
+            containerColor = when (window.status) {
+                WindowStatus.READY_TO_ORDER -> MaterialTheme.colorScheme.secondaryContainer
+                WindowStatus.NEEDS_REVIEW -> MaterialTheme.colorScheme.errorContainer
+                else -> MaterialTheme.colorScheme.surfaceVariant
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = window.label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                text = "${window.windowType.displayName()} • ${window.status.displayName()}",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    totalRooms: Int,
+    totalWindows: Int,
+    readyCount: Int,
+    reviewCount: Int
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "Project Summary",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text("Rooms: $totalRooms")
+            Text("Windows / Panels: $totalWindows")
+            Text("Ready: $readyCount")
+            Text("Needs Review: $reviewCount")
+        }
+    }
+}
+
+@Composable
+private fun MeasurementGroupCard(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MeasurementInput(
+    label: String,
+    value: MeasurementValue?,
+    onValueChange: (MeasurementValue?) -> Unit
+) {
+    var wholeText by remember(value) {
+        mutableStateOf(value?.wholeInches?.toString().orEmpty())
+    }
+
+    var selectedFraction by remember(value) {
+        mutableIntStateOf(value?.fractionSixteenths ?: 0)
+    }
+
+    fun updateValue(newWholeText: String = wholeText, newFraction: Int = selectedFraction) {
+        val whole = newWholeText.toIntOrNull()
+
+        if (whole == null && newFraction == 0) {
+            onValueChange(null)
+            return
+        }
+
+        onValueChange(
+            MeasurementValue.fromWholeAndFraction(
+                wholeInches = whole ?: 0,
+                fractionSixteenths = newFraction
+            )
+        )
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                modifier = Modifier.weight(1f),
+                value = wholeText,
+                onValueChange = { newValue ->
+                    val filtered = newValue.filter { it.isDigit() }
+                    wholeText = filtered
+                    updateValue(newWholeText = filtered)
+                },
+                label = { Text("Inches") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number
+                )
+            )
+
+            FractionDropdown(
+                selectedFraction = selectedFraction,
+                onFractionSelected = { fraction ->
+                    selectedFraction = fraction
+                    updateValue(newFraction = fraction)
+                }
+            )
+        }
+
+        if (value != null) {
+            Text(
+                text = "Value: ${value.displayText()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FractionDropdown(
+    selectedFraction: Int,
+    onFractionSelected: (Int) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    val fractions = listOf(
+        0, 1, 2, 3, 4, 5, 6, 7,
+        8, 9, 10, 11, 12, 13, 14, 15
+    )
+
+    val selectedLabel = MeasurementValue.formatFraction(selectedFraction) ?: "0"
+
+    Box {
+        Button(
+            onClick = { expanded = true }
+        ) {
+            Text(selectedLabel)
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            fractions.forEach { fraction ->
+                val label = MeasurementValue.formatFraction(fraction) ?: "0"
+
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = {
+                        onFractionSelected(fraction)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionCard(
+    suggestedWidth: MeasurementValue?,
+    suggestedHeight: MeasurementValue?
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Suggested Inside-Mount Size",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                text = "Width: ${suggestedWidth?.displayText() ?: "Not enough data"}"
+            )
+
+            Text(
+                text = "Height: ${suggestedHeight?.displayText() ?: "Not enough data"}"
+            )
+
+            Text(
+                text = "Some vendors ask for exact opening size and make their own deductions. Confirm before ordering.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun WarningCard(
+    warnings: List<String>
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (warnings.isEmpty()) {
+                MaterialTheme.colorScheme.secondaryContainer
+            } else {
+                MaterialTheme.colorScheme.errorContainer
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = if (warnings.isEmpty()) "Looks Good" else "Warnings",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            if (warnings.isEmpty()) {
+                AssistChip(
+                    onClick = {},
+                    label = { Text("Ready for review") }
+                )
+            } else {
+                warnings.forEach { warning ->
+                    Text(text = "• $warning")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppScaffold(
+    title: String,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        if (onBack != null) {
+            TextButton(
+                onClick = onBack
+            ) {
+                Text("← Back")
+            }
+        }
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        content()
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold
+    )
+}
+
+@Composable
+private fun EmptyState(
+    title: String,
+    message: String
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddNameDialog(
+    title: String,
+    label: String,
+    initialValue: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var text by remember {
+        mutableStateOf(initialValue)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(title)
+        },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(label) },
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            TextButton(
+                enabled = text.isNotBlank(),
+                onClick = {
+                    onConfirm(text.trim())
+                }
+            ) {
+                Text("Add")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+private fun WindowType.displayName(): String {
+    return when (this) {
+        WindowType.STANDARD -> "Standard Window"
+        WindowType.BAY -> "Bay Window"
+        WindowType.BAY_PANEL -> "Bay Panel"
+        WindowType.PATIO_DOOR -> "Patio Door"
+        WindowType.OTHER -> "Other"
+    }
+}
+
+private fun WindowStatus.displayName(): String {
+    return when (this) {
+        WindowStatus.NOT_STARTED -> "Not Started"
+        WindowStatus.IN_PROGRESS -> "In Progress"
+        WindowStatus.MEASURED -> "Measured"
+        WindowStatus.NEEDS_REVIEW -> "Needs Review"
+        WindowStatus.READY_TO_ORDER -> "Ready"
+        WindowStatus.ORDERED -> "Ordered"
+        WindowStatus.INSTALLED -> "Installed"
+    }
+}
