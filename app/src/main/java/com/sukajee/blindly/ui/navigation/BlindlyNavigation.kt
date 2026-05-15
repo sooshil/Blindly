@@ -3,7 +3,6 @@ package com.sukajee.blindly.ui.navigation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,9 +17,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
@@ -30,10 +28,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -90,6 +90,11 @@ fun BlindlyNavigation(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                ),
                 title = {
                     AnimatedContent(
                         targetState = chrome,
@@ -123,7 +128,7 @@ fun BlindlyNavigation(
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
                                 )
                             }
                         }
@@ -425,7 +430,10 @@ private fun BlindlyBottomBar(
     onDestinationSelected: (BlindlyNavKey) -> Unit
 ) {
     NavigationBar(
-        modifier = Modifier.height(64.dp)
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        tonalElevation = 0.dp
     ) {
         CompactNavigationBarItem(
             selected = selectedKey == BlindlyNavKey.ProjectHomeKey,
@@ -457,26 +465,19 @@ private fun RowScope.CompactNavigationBarItem(
     imageVector: ImageVector,
     contentDescription: String
 ) {
-    val iconSize by animateDpAsState(
-        targetValue = if (selected) 34.dp else 30.dp,
-        animationSpec = tween(
-            durationMillis = 180,
-            easing = FastOutSlowInEasing
-        ),
-        label = "$contentDescription icon size"
-    )
-
     NavigationBarItem(
         selected = selected,
         onClick = onClick,
-        icon = {
-            Icon(
-                modifier = Modifier.size(iconSize),
-                imageVector = imageVector,
-                contentDescription = contentDescription
-            )
-        },
-        alwaysShowLabel = false
+        icon = { Icon(imageVector, contentDescription) },
+        label = { Text(contentDescription) },
+        alwaysShowLabel = false,
+        colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = MaterialTheme.colorScheme.primary,
+            unselectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            unselectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
     )
 }
 

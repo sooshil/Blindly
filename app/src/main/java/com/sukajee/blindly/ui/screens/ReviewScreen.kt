@@ -1,5 +1,6 @@
 package com.sukajee.blindly.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -106,7 +107,9 @@ private fun ReviewSummaryCard(
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .background(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
