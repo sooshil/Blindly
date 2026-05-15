@@ -15,6 +15,9 @@ sealed interface BlindlyNavKey : NavKey {
     data object ProjectDetailsKey : BlindlyNavKey
 
     @Serializable
+    data object SettingsKey : BlindlyNavKey
+
+    @Serializable
     data class RoomsKey(
         val floorId: String
     ) : BlindlyNavKey
@@ -29,4 +32,3 @@ sealed interface BlindlyNavKey : NavKey {
         val windowId: String
     ) : BlindlyNavKey
 }
-

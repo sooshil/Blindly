@@ -1,12 +1,48 @@
 package com.sukajee.blindly.ui.navigation
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
@@ -16,9 +52,12 @@ import com.sukajee.blindly.ui.ProjectDetailsScreen
 import com.sukajee.blindly.ui.ProjectHomeScreen
 import com.sukajee.blindly.ui.ReviewScreen
 import com.sukajee.blindly.ui.RoomListScreen
+import com.sukajee.blindly.ui.SettingsScreen
 import com.sukajee.blindly.ui.WindowListScreen
+import com.sukajee.blindly.ui.viewmodel.BlindlyUiState
 import com.sukajee.blindly.ui.viewmodel.BlindlyViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BlindlyNavigation(
     viewModel: BlindlyViewModel
@@ -26,171 +65,561 @@ fun BlindlyNavigation(
     val state by viewModel.uiState.collectAsState()
 
     val backStack = rememberNavBackStack(BlindlyNavKey.ProjectHomeKey)
+    val currentKey = (backStack.lastOrNull() as? BlindlyNavKey) ?: BlindlyNavKey.ProjectHomeKey
+    val chrome = currentKey.screenChrome(state)
+    val showBottomBar = currentKey.isTopLevelDestination()
 
-    NavDisplay(
-        backStack = backStack,
-        onBack = {
-            if (backStack.size > 1) {
-                backStack.removeLastOrNull()
-            }
-        },
-        transitionSpec = {
-            fadeIn(tween(300)) togetherWith fadeOut(tween(300))
-        },
-        entryProvider = entryProvider {
-            entry<BlindlyNavKey.ProjectHomeKey> {
-                ProjectHomeScreen(
-                    state = state,
-                    onAddFloor = viewModel::addFloor,
-                    onRenameFloor = viewModel::renameFloor,
-                    onDeleteFloor = viewModel::deleteFloor,
-                    onOpenFloor = { floor ->
-                        backStack.add(BlindlyNavKey.RoomsKey(floor.id))
-                    },
-                    onOpenReview = {
-                        backStack.add(BlindlyNavKey.ReviewKey)
-                    },
-                    onOpenProjectDetails = {
-                        backStack.add(BlindlyNavKey.ProjectDetailsKey)
-                    }
-                )
-            }
+    fun navigateBack() {
+        if (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+    }
 
-            entry<BlindlyNavKey.ReviewKey> {
-                ReviewScreen(
-                    state = state,
-                    onBack = {
-                        backStack.removeLastOrNull()
-                    },
-                    onOpenWindow = { window ->
-                        backStack.add(BlindlyNavKey.MeasurementKey(window.id))
-                    }
-                )
-            }
+    fun navigateToTopLevel(destination: BlindlyNavKey) {
+        while (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
 
-            entry<BlindlyNavKey.ProjectDetailsKey> {
-                ProjectDetailsScreen(
-                    state = state,
-                    onBack = {
-                        backStack.removeLastOrNull()
-                    },
-                    onOpenWindow = { window ->
-                        backStack.add(BlindlyNavKey.MeasurementKey(window.id))
-                    },
-                    onExportPdf = {
-                        // PDF export comes later.
-                    }
-                )
-            }
+        if (backStack.isEmpty()) {
+            backStack.add(destination)
+        } else {
+            backStack[0] = destination
+        }
+    }
 
-            entry<BlindlyNavKey.RoomsKey> { key ->
-                val floor = state.floors.firstOrNull { it.id == key.floorId }
-
-                if (floor == null) {
-                    MissingDestinationScreen(
-                        title = "Floor not found",
-                        onBack = {
-                            backStack.removeLastOrNull()
-                        }
-                    )
-                } else {
-                    RoomListScreen(
-                        floor = floor,
-                        rooms = state.rooms.filter { it.floorId == floor.id },
-                        windows = state.windows,
-                        onBack = {
-                            backStack.removeLastOrNull()
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    AnimatedContent(
+                        targetState = chrome,
+                        transitionSpec = {
+                            (
+                                slideInVertically(
+                                    animationSpec = tween(
+                                        durationMillis = 180,
+                                        easing = FastOutSlowInEasing
+                                    )
+                                ) { height -> height / 2 } + fadeIn(
+                                    animationSpec = tween(durationMillis = 180)
+                                )
+                                ) togetherWith (
+                                slideOutVertically(
+                                    animationSpec = tween(
+                                        durationMillis = 120,
+                                        easing = FastOutSlowInEasing
+                                    )
+                                ) { height -> -height / 2 } + fadeOut(
+                                    animationSpec = tween(durationMillis = 120)
+                                )
+                                )
                         },
-                        onAddRoom = { roomName ->
-                            viewModel.addRoom(
-                                floorId = floor.id,
-                                name = roomName
-                            )
-                        },
-                        onRenameRoom = viewModel::renameRoom,
-                        onDeleteRoom = viewModel::deleteRoom,
-                        onOpenRoom = { room ->
-                            backStack.add(BlindlyNavKey.WindowsKey(room.id))
-                        }
-                    )
-                }
-            }
+                        label = "Top app bar title"
+                    ) { appBarChrome ->
+                        Column {
+                            Text(text = appBarChrome.title)
 
-            entry<BlindlyNavKey.WindowsKey> { key ->
-                val room = state.rooms.firstOrNull { it.id == key.roomId }
-                val floor = room?.let { r ->
-                    state.floors.firstOrNull { it.id == r.floorId }
-                }
-
-                if (room == null || floor == null) {
-                    MissingDestinationScreen(
-                        title = "Room not found",
-                        onBack = {
-                            backStack.removeLastOrNull()
-                        }
-                    )
-                } else {
-                    WindowListScreen(
-                        floor = floor,
-                        room = room,
-                        windows = state.windows.filter { it.roomId == room.id },
-                        onBack = {
-                            backStack.removeLastOrNull()
-                        },
-                        onAddStandardWindow = {
-                            viewModel.addStandardWindow(room.id)
-                        },
-                        onAddBayWindow = { panelCount ->
-                            viewModel.addBayWindow(
-                                roomId = room.id,
-                                panelCount = panelCount
-                            )
-                        },
-                        onRenameWindow = viewModel::renameWindow,
-                        onDeleteWindow = viewModel::deleteWindow,
-                        onOpenWindow = { window ->
-                            if (window.windowType != WindowType.BAY) {
-                                backStack.add(BlindlyNavKey.MeasurementKey(window.id))
+                            appBarChrome.subtitle?.let { subtitle ->
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
-                    )
-                }
-            }
-
-            entry<BlindlyNavKey.MeasurementKey> { key ->
-                val window = state.windows.firstOrNull { it.id == key.windowId }
-                val room = window?.let { w ->
-                    state.rooms.firstOrNull { it.id == w.roomId }
-                }
-
-                if (window == null || room == null) {
-                    MissingDestinationScreen(
-                        title = "Window not found",
-                        onBack = {
-                            backStack.removeLastOrNull()
-                        }
-                    )
-                } else {
-                    MeasurementScreen(
-                        window = window,
-                        room = room,
-                        onBack = {
-                            backStack.removeLastOrNull()
-                        },
-                        onSaveMeasurement = { measurement ->
-                            viewModel.saveMeasurement(
-                                window = window,
-                                measurement = measurement
+                    }
+                },
+                navigationIcon = {
+                    AnimatedVisibility(
+                        visible = chrome.canNavigateBack,
+                        enter = fadeIn(
+                            animationSpec = tween(durationMillis = 140)
+                        ) + scaleIn(
+                            initialScale = 0.88f,
+                            animationSpec = tween(
+                                durationMillis = 180,
+                                easing = FastOutSlowInEasing
                             )
-                            backStack.removeLastOrNull()
-                        },
-                        onClearMeasurement = {
-                            viewModel.clearMeasurement(window.id)
-                            backStack.removeLastOrNull()
+                        ),
+                        exit = fadeOut(
+                            animationSpec = tween(durationMillis = 90)
+                        ) + scaleOut(
+                            targetScale = 0.88f,
+                            animationSpec = tween(durationMillis = 90)
+                        )
+                    ) {
+                        IconButton(onClick = ::navigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
+                            )
                         }
-                    )
+                    }
                 }
+            )
+        },
+        bottomBar = {
+            if (showBottomBar) {
+                BlindlyBottomBar(
+                    selectedKey = currentKey,
+                    onDestinationSelected = ::navigateToTopLevel
+                )
             }
         }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            NavDisplay(
+                backStack = backStack,
+                onBack = ::navigateBack,
+                transitionSpec = {
+                    (
+                        slideInHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 320,
+                                easing = FastOutSlowInEasing
+                            )
+                        ) { width -> width / 4 } + fadeIn(
+                            animationSpec = tween(durationMillis = 220)
+                        ) + scaleIn(
+                            initialScale = 0.98f,
+                            animationSpec = tween(
+                                durationMillis = 320,
+                                easing = FastOutSlowInEasing
+                            )
+                        )
+                        ) togetherWith (
+                        slideOutHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 220,
+                                easing = FastOutSlowInEasing
+                            )
+                        ) { width -> -width / 8 } + fadeOut(
+                            animationSpec = tween(durationMillis = 160)
+                        ) + scaleOut(
+                            targetScale = 1.02f,
+                            animationSpec = tween(
+                                durationMillis = 220,
+                                easing = FastOutSlowInEasing
+                            )
+                        )
+                        )
+                },
+                popTransitionSpec = {
+                    (
+                            slideInHorizontally(
+                                animationSpec = tween(
+                                    durationMillis = 320,
+                                    easing = FastOutSlowInEasing
+                                )
+                            ) { width -> -width / 8 } +
+                                    fadeIn(animationSpec = tween(durationMillis = 220)) +
+                                    scaleIn(
+                                        initialScale = 1.02f,
+                                        animationSpec = tween(
+                                            durationMillis = 320,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    )
+                            ) togetherWith (
+                            slideOutHorizontally(
+                                animationSpec = tween(
+                                    durationMillis = 220,
+                                    easing = FastOutSlowInEasing
+                                )
+                            ) { width -> width / 4 } +
+                                    fadeOut(animationSpec = tween(durationMillis = 160)) +
+                                    scaleOut(
+                                        targetScale = 0.98f,
+                                        animationSpec = tween(
+                                            durationMillis = 220,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    )
+                            )
+                },
+                predictivePopTransitionSpec = {
+                    (
+                            slideInHorizontally(
+                                animationSpec = tween(
+                                    durationMillis = 320,
+                                    easing = FastOutSlowInEasing
+                                )
+                            ) { width -> -width / 8 } +
+                                    fadeIn(animationSpec = tween(durationMillis = 220)) +
+                                    scaleIn(
+                                        initialScale = 1.02f,
+                                        animationSpec = tween(
+                                            durationMillis = 320,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    )
+                            ) togetherWith (
+                            slideOutHorizontally(
+                                animationSpec = tween(
+                                    durationMillis = 220,
+                                    easing = FastOutSlowInEasing
+                                )
+                            ) { width -> width / 4 } +
+                                    fadeOut(animationSpec = tween(durationMillis = 160)) +
+                                    scaleOut(
+                                        targetScale = 0.98f,
+                                        animationSpec = tween(
+                                            durationMillis = 220,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    )
+                            )
+                },
+                entryProvider = entryProvider {
+                    entry<BlindlyNavKey.ProjectHomeKey> {
+                        ProjectHomeScreen(
+                            state = state,
+                            onAddFloor = viewModel::addFloor,
+                            onRenameFloor = viewModel::renameFloor,
+                            onDeleteFloor = viewModel::deleteFloor,
+                            onOpenFloor = { floor ->
+                                backStack.add(BlindlyNavKey.RoomsKey(floor.id))
+                            },
+                            onOpenReview = {
+                                backStack.add(BlindlyNavKey.ReviewKey)
+                            },
+                            onOpenProjectDetails = {
+                                navigateToTopLevel(BlindlyNavKey.ProjectDetailsKey)
+                            }
+                        )
+                    }
+
+                    entry<BlindlyNavKey.ReviewKey> {
+                        ReviewScreen(
+                            state = state,
+                            onBack = ::navigateBack,
+                            onOpenWindow = { window ->
+                                backStack.add(BlindlyNavKey.MeasurementKey(window.id))
+                            }
+                        )
+                    }
+
+                    entry<BlindlyNavKey.ProjectDetailsKey> {
+                        ProjectDetailsScreen(
+                            state = state,
+                            onBack = ::navigateBack,
+                            onOpenWindow = { window ->
+                                backStack.add(BlindlyNavKey.MeasurementKey(window.id))
+                            },
+                            onExportPdf = {
+                                // PDF export comes later.
+                            }
+                        )
+                    }
+
+                    entry<BlindlyNavKey.SettingsKey> {
+                        SettingsScreen()
+                    }
+
+                    entry<BlindlyNavKey.RoomsKey> { key ->
+                        val floor = state.floors.firstOrNull { it.id == key.floorId }
+
+                        if (floor == null) {
+                            MissingDestinationScreen(
+                                title = "Floor not found",
+                                onBack = ::navigateBack
+                            )
+                        } else {
+                            RoomListScreen(
+                                floor = floor,
+                                rooms = state.rooms.filter { it.floorId == floor.id },
+                                windows = state.windows,
+                                onBack = ::navigateBack,
+                                onAddRoom = { roomName ->
+                                    viewModel.addRoom(
+                                        floorId = floor.id,
+                                        name = roomName
+                                    )
+                                },
+                                onRenameRoom = viewModel::renameRoom,
+                                onDeleteRoom = viewModel::deleteRoom,
+                                onOpenRoom = { room ->
+                                    backStack.add(BlindlyNavKey.WindowsKey(room.id))
+                                }
+                            )
+                        }
+                    }
+
+                    entry<BlindlyNavKey.WindowsKey> { key ->
+                        val room = state.rooms.firstOrNull { it.id == key.roomId }
+                        val floor = room?.let { r ->
+                            state.floors.firstOrNull { it.id == r.floorId }
+                        }
+
+                        if (room == null || floor == null) {
+                            MissingDestinationScreen(
+                                title = "Room not found",
+                                onBack = ::navigateBack
+                            )
+                        } else {
+                            WindowListScreen(
+                                floor = floor,
+                                room = room,
+                                windows = state.windows.filter { it.roomId == room.id },
+                                onBack = ::navigateBack,
+                                onAddStandardWindow = {
+                                    viewModel.addStandardWindow(room.id)
+                                },
+                                onAddBayWindow = { panelCount ->
+                                    viewModel.addBayWindow(
+                                        roomId = room.id,
+                                        panelCount = panelCount
+                                    )
+                                },
+                                onRenameWindow = viewModel::renameWindow,
+                                onDeleteWindow = viewModel::deleteWindow,
+                                onOpenWindow = { window ->
+                                    if (window.windowType != WindowType.BAY) {
+                                        backStack.add(BlindlyNavKey.MeasurementKey(window.id))
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    entry<BlindlyNavKey.MeasurementKey> { key ->
+                        val window = state.windows.firstOrNull { it.id == key.windowId }
+                        val room = window?.let { w ->
+                            state.rooms.firstOrNull { it.id == w.roomId }
+                        }
+
+                        if (window == null || room == null) {
+                            MissingDestinationScreen(
+                                title = "Window not found",
+                                onBack = ::navigateBack
+                            )
+                        } else {
+                            MeasurementScreen(
+                                window = window,
+                                room = room,
+                                onBack = ::navigateBack,
+                                onSaveMeasurement = { measurement ->
+                                    viewModel.saveMeasurement(
+                                        window = window,
+                                        measurement = measurement
+                                    )
+                                    navigateBack()
+                                },
+                                onClearMeasurement = {
+                                    viewModel.clearMeasurement(window.id)
+                                    navigateBack()
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun BlindlyBottomBar(
+    selectedKey: BlindlyNavKey,
+    onDestinationSelected: (BlindlyNavKey) -> Unit
+) {
+    NavigationBar(
+        modifier = Modifier.height(56.dp)
+    ) {
+        CompactNavigationBarItem(
+            selected = selectedKey == BlindlyNavKey.ProjectHomeKey,
+            onClick = { onDestinationSelected(BlindlyNavKey.ProjectHomeKey) },
+            imageVector = Icons.Filled.Home,
+            contentDescription = "Home"
+        )
+
+        CompactNavigationBarItem(
+            selected = selectedKey == BlindlyNavKey.ProjectDetailsKey,
+            onClick = { onDestinationSelected(BlindlyNavKey.ProjectDetailsKey) },
+            imageVector = ClipboardReportIcon,
+            contentDescription = "Report"
+        )
+
+        CompactNavigationBarItem(
+            selected = selectedKey == BlindlyNavKey.SettingsKey,
+            onClick = { onDestinationSelected(BlindlyNavKey.SettingsKey) },
+            imageVector = Icons.Filled.Settings,
+            contentDescription = "Settings"
+        )
+    }
+}
+
+@Composable
+private fun RowScope.CompactNavigationBarItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    imageVector: ImageVector,
+    contentDescription: String
+) {
+    val iconSize by animateDpAsState(
+        targetValue = if (selected) 28.dp else 24.dp,
+        animationSpec = tween(
+            durationMillis = 180,
+            easing = FastOutSlowInEasing
+        ),
+        label = "$contentDescription icon size"
     )
+
+    NavigationBarItem(
+        selected = selected,
+        onClick = onClick,
+        icon = {
+            Icon(
+                modifier = Modifier.size(iconSize),
+                imageVector = imageVector,
+                contentDescription = contentDescription
+            )
+        },
+        alwaysShowLabel = false
+    )
+}
+
+private val ClipboardReportIcon: ImageVector
+    get() {
+        if (_clipboardReportIcon != null) {
+            return _clipboardReportIcon!!
+        }
+
+        _clipboardReportIcon = ImageVector.Builder(
+            name = "ClipboardReport",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(9f, 2f)
+                horizontalLineTo(15f)
+                curveTo(15.55f, 2f, 16f, 2.45f, 16f, 3f)
+                verticalLineTo(4f)
+                horizontalLineTo(18f)
+                curveTo(19.1f, 4f, 20f, 4.9f, 20f, 6f)
+                verticalLineTo(20f)
+                curveTo(20f, 21.1f, 19.1f, 22f, 18f, 22f)
+                horizontalLineTo(6f)
+                curveTo(4.9f, 22f, 4f, 21.1f, 4f, 20f)
+                verticalLineTo(6f)
+                curveTo(4f, 4.9f, 4.9f, 4f, 6f, 4f)
+                horizontalLineTo(8f)
+                verticalLineTo(3f)
+                curveTo(8f, 2.45f, 8.45f, 2f, 9f, 2f)
+                close()
+                moveTo(10f, 4f)
+                verticalLineTo(6f)
+                horizontalLineTo(14f)
+                verticalLineTo(4f)
+                horizontalLineTo(10f)
+                close()
+                moveTo(6f, 6f)
+                verticalLineTo(20f)
+                horizontalLineTo(18f)
+                verticalLineTo(6f)
+                horizontalLineTo(16f)
+                verticalLineTo(8f)
+                horizontalLineTo(8f)
+                verticalLineTo(6f)
+                horizontalLineTo(6f)
+                close()
+                moveTo(8f, 11f)
+                horizontalLineTo(16f)
+                verticalLineTo(13f)
+                horizontalLineTo(8f)
+                verticalLineTo(11f)
+                close()
+                moveTo(8f, 15f)
+                horizontalLineTo(14f)
+                verticalLineTo(17f)
+                horizontalLineTo(8f)
+                verticalLineTo(15f)
+                close()
+            }
+        }.build()
+
+        return _clipboardReportIcon!!
+    }
+
+private var _clipboardReportIcon: ImageVector? = null
+
+private data class ScreenChrome(
+    val title: String,
+    val subtitle: String? = null,
+    val canNavigateBack: Boolean
+)
+
+private fun BlindlyNavKey.isTopLevelDestination(): Boolean {
+    return this == BlindlyNavKey.ProjectHomeKey ||
+        this == BlindlyNavKey.ProjectDetailsKey ||
+        this == BlindlyNavKey.SettingsKey
+}
+
+private fun BlindlyNavKey.screenChrome(state: BlindlyUiState): ScreenChrome {
+    return when (this) {
+        BlindlyNavKey.ProjectHomeKey -> ScreenChrome(
+            title = "Blindly",
+            subtitle = state.project.name,
+            canNavigateBack = false
+        )
+
+        BlindlyNavKey.ProjectDetailsKey -> ScreenChrome(
+            title = "Measurement Report",
+            subtitle = state.project.name,
+            canNavigateBack = false
+        )
+
+        BlindlyNavKey.SettingsKey -> ScreenChrome(
+            title = "Settings",
+            subtitle = "App preferences",
+            canNavigateBack = false
+        )
+
+        BlindlyNavKey.ReviewKey -> ScreenChrome(
+            title = "Review Measurements",
+            subtitle = "Whole-house checklist",
+            canNavigateBack = true
+        )
+
+        is BlindlyNavKey.RoomsKey -> {
+            val floor = state.floors.firstOrNull { it.id == floorId }
+            ScreenChrome(
+                title = floor?.name ?: "Rooms",
+                subtitle = "Rooms",
+                canNavigateBack = true
+            )
+        }
+
+        is BlindlyNavKey.WindowsKey -> {
+            val room = state.rooms.firstOrNull { it.id == roomId }
+            val floor = room?.let { currentRoom ->
+                state.floors.firstOrNull { it.id == currentRoom.floorId }
+            }
+
+            ScreenChrome(
+                title = room?.name ?: "Windows",
+                subtitle = floor?.name,
+                canNavigateBack = true
+            )
+        }
+
+        is BlindlyNavKey.MeasurementKey -> {
+            val window = state.windows.firstOrNull { it.id == windowId }
+            val room = window?.let { currentWindow ->
+                state.rooms.firstOrNull { it.id == currentWindow.roomId }
+            }
+
+            ScreenChrome(
+                title = window?.label ?: "Measurement",
+                subtitle = room?.name?.let { "$it • Inside Mount" } ?: "Inside Mount",
+                canNavigateBack = true
+            )
+        }
+    }
 }
