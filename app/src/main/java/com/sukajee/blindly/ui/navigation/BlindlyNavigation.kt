@@ -286,9 +286,6 @@ fun BlindlyNavigation(
                             },
                             onOpenReview = {
                                 backStack.add(BlindlyNavKey.ReviewKey)
-                            },
-                            onOpenProjectDetails = {
-                                navigateToTopLevel(BlindlyNavKey.ProjectDetailsKey)
                             }
                         )
                     }
@@ -428,7 +425,7 @@ private fun BlindlyBottomBar(
     onDestinationSelected: (BlindlyNavKey) -> Unit
 ) {
     NavigationBar(
-        modifier = Modifier.height(56.dp)
+        modifier = Modifier.height(64.dp)
     ) {
         CompactNavigationBarItem(
             selected = selectedKey == BlindlyNavKey.ProjectHomeKey,
@@ -461,7 +458,7 @@ private fun RowScope.CompactNavigationBarItem(
     contentDescription: String
 ) {
     val iconSize by animateDpAsState(
-        targetValue = if (selected) 28.dp else 24.dp,
+        targetValue = if (selected) 34.dp else 30.dp,
         animationSpec = tween(
             durationMillis = 180,
             easing = FastOutSlowInEasing

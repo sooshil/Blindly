@@ -91,6 +91,7 @@ fun EmptyState(
 fun ConfirmDeleteDialog(
     title: String,
     message: String,
+    confirmText: String = "Delete",
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -106,7 +107,7 @@ fun ConfirmDeleteDialog(
             TextButton(
                 onClick = onConfirm
             ) {
-                Text("Delete")
+                Text(confirmText)
             }
         },
         dismissButton = {

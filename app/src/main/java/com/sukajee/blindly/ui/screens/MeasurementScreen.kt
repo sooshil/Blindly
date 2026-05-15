@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -72,12 +74,31 @@ fun MeasurementScreen(
 
     val suggestion = InsideMountCalculator.calculate(measurement)
     val warnings = MeasurementValidator.validateInsideMount(measurement)
+    val hasCurrentMeasurement = measurement != WindowMeasurement()
+    val hasSavedMeasurement = window.measurement != WindowMeasurement()
+
+    fun clearDraftMeasurement() {
+        topWidth = null
+        middleWidth = null
+        bottomWidth = null
+        leftHeight = null
+        centerHeight = null
+        rightHeight = null
+        depth = null
+    }
 
     AppScaffold(
         title = window.label,
         subtitle = "${room.name} • Inside Mount",
         onBack = onBack
     ) {
+        MeasurementOverviewCard(
+            suggestedWidth = suggestion.suggestedWidth,
+            suggestedHeight = suggestion.suggestedHeight,
+            warnings = warnings,
+            hasCurrentMeasurement = hasCurrentMeasurement
+        )
+
         MeasurementGroupCard(title = "Width") {
             MeasurementInput(
                 label = "Top Width",
@@ -126,12 +147,10 @@ fun MeasurementScreen(
             )
         }
 
-        SuggestionCard(
-            suggestedWidth = suggestion.suggestedWidth,
-            suggestedHeight = suggestion.suggestedHeight
+        WarningCard(
+            warnings = warnings,
+            hasCurrentMeasurement = hasCurrentMeasurement
         )
-
-        WarningCard(warnings = warnings)
 
         Button(
             modifier = Modifier.fillMaxWidth(),
@@ -144,7 +163,7 @@ fun MeasurementScreen(
 
         OutlinedButton(
             modifier = Modifier.fillMaxWidth(),
-            enabled = window.measurement != WindowMeasurement(),
+            enabled = hasCurrentMeasurement,
             onClick = {
                 showClearConfirmDialog = true
             }
@@ -158,13 +177,18 @@ fun MeasurementScreen(
     if (showClearConfirmDialog) {
         ConfirmDeleteDialog(
             title = "Clear Measurement?",
-            message = "This will remove all saved measurements for ${window.label}. This cannot be undone.",
+            message = "This will remove the current measurements for ${window.label}.",
+            confirmText = "Clear",
             onDismiss = {
                 showClearConfirmDialog = false
             },
             onConfirm = {
                 showClearConfirmDialog = false
-                onClearMeasurement()
+                clearDraftMeasurement()
+
+                if (hasSavedMeasurement) {
+                    onClearMeasurement()
+                }
             }
         )
     }
@@ -175,19 +199,33 @@ private fun MeasurementGroupCard(
     title: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(
+    ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    text = "inches",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             content()
         }
@@ -224,47 +262,140 @@ private fun MeasurementInput(
         )
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.weight(0.95f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            OutlinedTextField(
-                modifier = Modifier.weight(1f),
-                value = wholeText,
-                onValueChange = { newValue ->
-                    val filtered = newValue.filter { it.isDigit() }
-                    wholeText = filtered
-                    updateValue(newWholeText = filtered)
-                },
-                label = { Text("Inches") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number
-                )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge
             )
 
-            FractionDropdown(
-                selectedFraction = selectedFraction,
-                onFractionSelected = { fraction ->
-                    selectedFraction = fraction
-                    updateValue(newFraction = fraction)
-                }
+            Text(
+                text = value?.displayText() ?: "Not entered",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
-        if (value != null) {
+        OutlinedTextField(
+            modifier = Modifier
+                .weight(0.95f)
+                .defaultMinSize(minWidth = 0.dp),
+            value = wholeText,
+            onValueChange = { newValue ->
+                val filtered = newValue.filter { it.isDigit() }
+                wholeText = filtered
+                updateValue(newWholeText = filtered)
+            },
+            label = { Text("Whole") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number
+            )
+        )
+
+        FractionDropdown(
+            selectedFraction = selectedFraction,
+            onFractionSelected = { fraction ->
+                selectedFraction = fraction
+                updateValue(newFraction = fraction)
+            }
+        )
+    }
+}
+
+@Composable
+private fun MeasurementOverviewCard(
+    suggestedWidth: MeasurementValue?,
+    suggestedHeight: MeasurementValue?,
+    warnings: List<String>,
+    hasCurrentMeasurement: Boolean
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (!hasCurrentMeasurement) {
+                MaterialTheme.colorScheme.surfaceVariant
+            } else if (warnings.isEmpty()) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.tertiaryContainer
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Text(
-                text = "Value: ${value.displayText()}",
+                text = "Inside-Mount Suggestion",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MeasurementStat(
+                    modifier = Modifier.weight(1f),
+                    label = "Width",
+                    value = suggestedWidth?.displayText() ?: "-"
+                )
+
+                MeasurementStat(
+                    modifier = Modifier.weight(1f),
+                    label = "Height",
+                    value = suggestedHeight?.displayText() ?: "-"
+                )
+            }
+
+            Text(
+                text = if (!hasCurrentMeasurement) {
+                    "Enter width, height, and depth to build the suggested order size."
+                } else if (warnings.isEmpty()) {
+                    "No warnings yet. Confirm vendor deduction rules before ordering."
+                } else {
+                    "${warnings.size} item(s) need attention before ordering."
+                },
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun MeasurementStat(
+    modifier: Modifier = Modifier,
+    label: String,
+    value: String
+) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -286,7 +417,8 @@ private fun FractionDropdown(
     val selectedLabel = MeasurementValue.formatFraction(selectedFraction) ?: "0"
 
     Box {
-        Button(
+        OutlinedButton(
+            modifier = Modifier.height(56.dp),
             onClick = { expanded = true }
         ) {
             Text(selectedLabel)
@@ -312,51 +444,14 @@ private fun FractionDropdown(
 }
 
 @Composable
-private fun SuggestionCard(
-    suggestedWidth: MeasurementValue?,
-    suggestedHeight: MeasurementValue?
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Suggested Inside-Mount Size",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Text(
-                text = "Width: ${suggestedWidth?.displayText() ?: "Not enough data"}"
-            )
-
-            Text(
-                text = "Height: ${suggestedHeight?.displayText() ?: "Not enough data"}"
-            )
-
-            Text(
-                text = "Some vendors ask for exact opening size and make their own deductions. Confirm before ordering.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 private fun WarningCard(
-    warnings: List<String>
+    warnings: List<String>,
+    hasCurrentMeasurement: Boolean
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (warnings.isEmpty()) {
+            containerColor = if (!hasCurrentMeasurement || warnings.isEmpty()) {
                 MaterialTheme.colorScheme.secondaryContainer
             } else {
                 MaterialTheme.colorScheme.errorContainer
@@ -368,12 +463,23 @@ private fun WarningCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = if (warnings.isEmpty()) "Looks Good" else "Warnings",
+                text = if (!hasCurrentMeasurement) {
+                    "Ready When You Are"
+                } else if (warnings.isEmpty()) {
+                    "Looks Good"
+                } else {
+                    "Warnings"
+                },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
 
-            if (warnings.isEmpty()) {
+            if (!hasCurrentMeasurement) {
+                Text(
+                    text = "Measurements are empty.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else if (warnings.isEmpty()) {
                 AssistChip(
                     onClick = {},
                     label = { Text("Ready for review") }

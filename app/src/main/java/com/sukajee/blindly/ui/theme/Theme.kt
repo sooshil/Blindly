@@ -9,44 +9,61 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = BlindlyDarkPrimary,
+    onPrimary = BlindlyDarkOnPrimary,
+    primaryContainer = BlindlyDarkPrimaryContainer,
+    onPrimaryContainer = BlindlyDarkOnPrimaryContainer,
+    secondary = BlindlyDarkSecondary,
+    onSecondary = BlindlyDarkOnSecondary,
+    secondaryContainer = BlindlyDarkSecondaryContainer,
+    onSecondaryContainer = BlindlyDarkOnSecondaryContainer,
+    tertiary = BlindlyDarkTertiary,
+    onTertiary = BlindlyDarkOnTertiary,
+    tertiaryContainer = BlindlyDarkTertiaryContainer,
+    onTertiaryContainer = BlindlyDarkOnTertiaryContainer,
+    error = BlindlyDarkError,
+    errorContainer = BlindlyDarkErrorContainer,
+    background = BlindlyDarkBackground,
+    onBackground = BlindlyDarkOnBackground,
+    surface = BlindlyDarkSurface,
+    onSurface = BlindlyDarkOnSurface,
+    surfaceVariant = BlindlyDarkSurfaceVariant,
+    onSurfaceVariant = BlindlyDarkOnSurfaceVariant,
+    outline = BlindlyDarkOutline
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF0F766E),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFCCFBF1),
-    onPrimaryContainer = Color(0xFF134E4A),
-    secondary = Color(0xFF4D7C0F),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD9F99D),
-    onSecondaryContainer = Color(0xFF365314),
-    tertiary = Color(0xFFB45309),
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFEF3C7),
-    onTertiaryContainer = Color(0xFF78350F),
-    error = Color(0xFFB42318),
-    errorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFFF8FAFC),
-    onBackground = Color(0xFF0F172A),
-    surface = Color.White,
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE2E8F0),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFF94A3B8)
+    primary = BlindlyPrimary,
+    onPrimary = BlindlyOnPrimary,
+    primaryContainer = BlindlyPrimaryContainer,
+    onPrimaryContainer = BlindlyOnPrimaryContainer,
+    secondary = BlindlySecondary,
+    onSecondary = BlindlyOnSecondary,
+    secondaryContainer = BlindlySecondaryContainer,
+    onSecondaryContainer = BlindlyOnSecondaryContainer,
+    tertiary = BlindlyTertiary,
+    onTertiary = BlindlyOnTertiary,
+    tertiaryContainer = BlindlyTertiaryContainer,
+    onTertiaryContainer = BlindlyOnTertiaryContainer,
+    error = BlindlyError,
+    errorContainer = BlindlyErrorContainer,
+    background = BlindlyBackground,
+    onBackground = BlindlyOnBackground,
+    surface = BlindlySurface,
+    onSurface = BlindlyOnSurface,
+    surfaceVariant = BlindlySurfaceVariant,
+    onSurfaceVariant = BlindlyOnSurfaceVariant,
+    outline = BlindlyOutline
 )
 
 @Composable
 fun BlindlyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {

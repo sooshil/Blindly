@@ -37,7 +37,6 @@ fun ProjectHomeScreen(
     onDeleteFloor: (String) -> Unit,
     onOpenFloor: (Floor) -> Unit,
     onOpenReview: () -> Unit,
-    onOpenProjectDetails: () -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -56,13 +55,6 @@ fun ProjectHomeScreen(
             readyCount = readyCount,
             reviewCount = reviewCount
         )
-
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onOpenProjectDetails
-        ) {
-            Text("View Measurement Report")
-        }
 
         OutlinedButton(
             modifier = Modifier.fillMaxWidth(),
