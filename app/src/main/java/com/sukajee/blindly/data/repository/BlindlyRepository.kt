@@ -113,11 +113,13 @@ class BlindlyRepository(
         )
     }
 
-    suspend fun addThreePanelBayWindow(
+    suspend fun addBayWindow(
         roomId: String,
         label: String,
-        sortOrder: Int
+        sortOrder: Int,
+        panelCount: Int
     ) {
+        val safePanelCount = panelCount.coerceIn(2, 10)
         val bayWindowId = newId()
 
         val bayParent = WindowEntity(
@@ -139,7 +141,7 @@ class BlindlyRepository(
             depthSixteenths = null
         )
 
-        val panels = listOf("Left Panel", "Center Panel", "Right Panel")
+        val panels = buildBayPanelLabels(safePanelCount)
             .mapIndexed { index, panelLabel ->
                 WindowEntity(
                     id = newId(),
@@ -162,6 +164,16 @@ class BlindlyRepository(
             }
 
         dao.insertWindows(listOf(bayParent) + panels)
+    }
+
+    private fun buildBayPanelLabels(panelCount: Int): List<String> {
+        return when (panelCount) {
+            2 -> listOf("Left Panel", "Right Panel")
+            3 -> listOf("Left Panel", "Center Panel", "Right Panel")
+            4 -> listOf("Left Panel", "Left Center Panel", "Right Center Panel", "Right Panel")
+            5 -> listOf("Left Panel", "Left Center Panel", "Center Panel", "Right Center Panel", "Right Panel")
+            else -> (1..panelCount).map { index -> "Panel $index" }
+        }
     }
 
     suspend fun renameFloor(floorId: String, name: String) {

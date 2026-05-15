@@ -85,16 +85,20 @@ class BlindlyViewModel(
         }
     }
 
-    fun addThreePanelBayWindow(roomId: String) {
+    fun addBayWindow(
+        roomId: String,
+        panelCount: Int
+    ) {
         viewModelScope.launch {
             val count = uiState.value.windows.count {
                 it.roomId == roomId && it.parentWindowId == null
             } + 1
 
-            repository.addThreePanelBayWindow(
+            repository.addBayWindow(
                 roomId = roomId,
                 label = "Bay Window $count",
-                sortOrder = count
+                sortOrder = count,
+                panelCount = panelCount
             )
         }
     }

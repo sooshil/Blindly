@@ -148,8 +148,11 @@ private fun BlindlyRoot(
                     onAddStandardWindow = {
                         viewModel.addStandardWindow(room.id)
                     },
-                    onAddBayWindow = {
-                        viewModel.addThreePanelBayWindow(room.id)
+                    onAddBayWindow = { panelCount ->
+                        viewModel.addBayWindow(
+                            roomId = room.id,
+                            panelCount = panelCount
+                        )
                     },
                     onRenameWindow = viewModel::renameWindow,
                     onDeleteWindow = viewModel::deleteWindow,
@@ -405,11 +408,12 @@ private fun WindowListScreen(
     windows: List<BlindWindow>,
     onBack: () -> Unit,
     onAddStandardWindow: () -> Unit,
-    onAddBayWindow: () -> Unit,
+    onAddBayWindow: (Int) -> Unit,
     onRenameWindow: (String, String) -> Unit,
     onDeleteWindow: (String) -> Unit,
     onOpenWindow: (BlindWindow) -> Unit
 ) {
+    var showBayDialog by remember { mutableStateOf(false) }
     AppScaffold(
         title = room.name,
         subtitle = floor.name,
@@ -460,9 +464,19 @@ private fun WindowListScreen(
 
         OutlinedButton(
             modifier = Modifier.fillMaxWidth(),
-            onClick = onAddBayWindow
+            onClick = { showBayDialog = true }
         ) {
-            Text("Add 3-Panel Bay Window")
+            Text("Add Bay Window")
+        }
+
+        if (showBayDialog) {
+            AddBayWindowDialog(
+                onDismiss = { showBayDialog = false },
+                onConfirm = { panelCount ->
+                    onAddBayWindow(panelCount)
+                    showBayDialog = false
+                }
+            )
         }
     }
 }
@@ -919,6 +933,135 @@ private fun MeasurementInput(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun AddBayWindowDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    var selectedPanelCount by remember { mutableIntStateOf(3) }
+    var customPanelText by remember { mutableStateOf("") }
+
+    val isCustom = selectedPanelCount == -1
+
+    val finalPanelCount = if (isCustom) {
+        customPanelText.toIntOrNull()
+    } else {
+        selectedPanelCount
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Add Bay Window")
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("How many panels does this bay window have?")
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    BayPanelCountChip(
+                        label = "3",
+                        selected = selectedPanelCount == 3,
+                        onClick = {
+                            selectedPanelCount = 3
+                            customPanelText = ""
+                        }
+                    )
+
+                    BayPanelCountChip(
+                        label = "4",
+                        selected = selectedPanelCount == 4,
+                        onClick = {
+                            selectedPanelCount = 4
+                            customPanelText = ""
+                        }
+                    )
+
+                    BayPanelCountChip(
+                        label = "5",
+                        selected = selectedPanelCount == 5,
+                        onClick = {
+                            selectedPanelCount = 5
+                            customPanelText = ""
+                        }
+                    )
+                }
+
+                BayPanelCountChip(
+                    label = "Custom",
+                    selected = isCustom,
+                    onClick = {
+                        selectedPanelCount = -1
+                    }
+                )
+
+                if (isCustom) {
+                    OutlinedTextField(
+                        value = customPanelText,
+                        onValueChange = { value ->
+                            customPanelText = value.filter { it.isDigit() }
+                        },
+                        label = { Text("Panel count") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number
+                        )
+                    )
+
+                    Text(
+                        text = "Allowed range: 2 to 10 panels",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = finalPanelCount != null && finalPanelCount in 2..10,
+                onClick = {
+                    finalPanelCount?.let { onConfirm(it) }
+                }
+            ) {
+                Text("Add")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun BayPanelCountChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    if (selected) {
+        Button(
+            onClick = onClick
+        ) {
+            Text(label)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick
+        ) {
+            Text(label)
         }
     }
 }
