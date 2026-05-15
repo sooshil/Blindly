@@ -39,4 +39,52 @@ interface BlindlyDao {
 
     @Query("SELECT COUNT(*) FROM floors")
     suspend fun getFloorCount(): Int
+
+    @Query("UPDATE floors SET name = :name WHERE id = :floorId")
+    suspend fun updateFloorName(floorId: String, name: String)
+
+    @Query("DELETE FROM floors WHERE id = :floorId")
+    suspend fun deleteFloor(floorId: String)
+
+    @Query("SELECT id FROM rooms WHERE floorId = :floorId")
+    suspend fun getRoomIdsForFloor(floorId: String): List<String>
+
+    @Query("DELETE FROM rooms WHERE floorId = :floorId")
+    suspend fun deleteRoomsByFloorId(floorId: String)
+
+    @Query("UPDATE rooms SET name = :name WHERE id = :roomId")
+    suspend fun updateRoomName(roomId: String, name: String)
+
+    @Query("DELETE FROM rooms WHERE id = :roomId")
+    suspend fun deleteRoom(roomId: String)
+
+    @Query("DELETE FROM windows WHERE roomId IN (:roomIds)")
+    suspend fun deleteWindowsByRoomIds(roomIds: List<String>)
+
+    @Query("DELETE FROM windows WHERE roomId = :roomId")
+    suspend fun deleteWindowsByRoomId(roomId: String)
+
+    @Query("UPDATE windows SET label = :label WHERE id = :windowId")
+    suspend fun updateWindowLabel(windowId: String, label: String)
+
+    @Query("DELETE FROM windows WHERE id = :windowId OR parentWindowId = :windowId")
+    suspend fun deleteWindowAndChildren(windowId: String)
+
+    @Query("""
+    UPDATE windows 
+    SET 
+        status = :status,
+        topWidthSixteenths = NULL,
+        middleWidthSixteenths = NULL,
+        bottomWidthSixteenths = NULL,
+        leftHeightSixteenths = NULL,
+        centerHeightSixteenths = NULL,
+        rightHeightSixteenths = NULL,
+        depthSixteenths = NULL
+    WHERE id = :windowId
+""")
+    suspend fun clearWindowMeasurement(
+        windowId: String,
+        status: String
+    )
 }

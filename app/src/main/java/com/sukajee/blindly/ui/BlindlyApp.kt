@@ -24,6 +24,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,7 +64,17 @@ fun BlindlyApp(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            BlindlyRoot(viewModel = viewModel)
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(it)
+                ) {
+                    BlindlyRoot(viewModel = viewModel)
+                }
+            }
         }
     }
 }
@@ -89,6 +100,8 @@ private fun BlindlyRoot(
         Screen.ProjectHome -> ProjectHomeScreen(
             state = state,
             onAddFloor = viewModel::addFloor,
+            onRenameFloor = viewModel::renameFloor,
+            onDeleteFloor = viewModel::deleteFloor,
             onOpenFloor = { floor ->
                 screen = Screen.Rooms(floor.id)
             }
@@ -111,6 +124,8 @@ private fun BlindlyRoot(
                             name = roomName
                         )
                     },
+                    onRenameRoom = viewModel::renameRoom,
+                    onDeleteRoom = viewModel::deleteRoom,
                     onOpenRoom = { room ->
                         screen = Screen.Windows(room.id)
                     }
@@ -136,6 +151,8 @@ private fun BlindlyRoot(
                     onAddBayWindow = {
                         viewModel.addThreePanelBayWindow(room.id)
                     },
+                    onRenameWindow = viewModel::renameWindow,
+                    onDeleteWindow = viewModel::deleteWindow,
                     onOpenWindow = { window ->
                         screen = Screen.Measurement(window.id)
                     }
@@ -161,6 +178,10 @@ private fun BlindlyRoot(
                         )
 
                         screen = Screen.Windows(room.id)
+                    },
+                    onClearMeasurement = {
+                        viewModel.clearMeasurement(window.id)
+                        screen = Screen.Windows(room.id)
                     }
                 )
             }
@@ -172,6 +193,8 @@ private fun BlindlyRoot(
 private fun ProjectHomeScreen(
     state: BlindlyUiState,
     onAddFloor: (String) -> Unit,
+    onRenameFloor: (String, String) -> Unit,
+    onDeleteFloor: (String) -> Unit,
     onOpenFloor: (Floor) -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
@@ -201,27 +224,18 @@ private fun ProjectHomeScreen(
                 room?.floorId == floor.id && window.windowType != WindowType.BAY
             }
 
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onOpenFloor(floor) }
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = floor.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    Text(
-                        text = "$roomCount rooms • $floorWindowCount windows",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            FloorCard(
+                floor = floor,
+                roomCount = roomCount,
+                windowCount = floorWindowCount,
+                onOpen = { onOpenFloor(floor) },
+                onRename = { newName ->
+                    onRenameFloor(floor.id, newName)
+                },
+                onDelete = {
+                    onDeleteFloor(floor.id)
                 }
-            }
+            )
         }
 
         Button(
@@ -233,14 +247,81 @@ private fun ProjectHomeScreen(
     }
 
     if (showAddDialog) {
-        AddNameDialog(
+        NameInputDialog(
             title = "Add Floor",
             label = "Floor name",
             initialValue = "",
+            confirmText = "Add",
             onDismiss = { showAddDialog = false },
             onConfirm = { name ->
                 onAddFloor(name)
                 showAddDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun FloorCard(
+    floor: Floor,
+    roomCount: Int,
+    windowCount: Int,
+    onOpen: () -> Unit,
+    onRename: (String) -> Unit,
+    onDelete: () -> Unit
+) {
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpen
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = floor.name,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                text = "$roomCount rooms • $windowCount windows",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            EditDeleteRow(
+                onRename = { showRenameDialog = true },
+                onDelete = { showDeleteDialog = true }
+            )
+        }
+    }
+
+    if (showRenameDialog) {
+        NameInputDialog(
+            title = "Rename Floor",
+            label = "Floor name",
+            initialValue = floor.name,
+            confirmText = "Save",
+            onDismiss = { showRenameDialog = false },
+            onConfirm = { newName ->
+                onRename(newName)
+                showRenameDialog = false
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        ConfirmDeleteDialog(
+            title = "Delete Floor?",
+            message = "This will delete ${floor.name}, including its rooms and windows.",
+            onDismiss = { showDeleteDialog = false },
+            onConfirm = {
+                onDelete()
+                showDeleteDialog = false
             }
         )
     }
@@ -253,6 +334,8 @@ private fun RoomListScreen(
     windows: List<BlindWindow>,
     onBack: () -> Unit,
     onAddRoom: (String) -> Unit,
+    onRenameRoom: (String, String) -> Unit,
+    onDeleteRoom: (String) -> Unit,
     onOpenRoom: (Room) -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
@@ -278,27 +361,18 @@ private fun RoomListScreen(
                 it.status == WindowStatus.READY_TO_ORDER
             }
 
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onOpenRoom(room) }
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = room.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    Text(
-                        text = "${roomWindows.size} windows • $readyCount ready",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            RoomCard(
+                room = room,
+                windowCount = roomWindows.size,
+                readyCount = readyCount,
+                onOpen = { onOpenRoom(room) },
+                onRename = { newName ->
+                    onRenameRoom(room.id, newName)
+                },
+                onDelete = {
+                    onDeleteRoom(room.id)
                 }
-            }
+            )
         }
 
         Button(
@@ -310,10 +384,11 @@ private fun RoomListScreen(
     }
 
     if (showAddDialog) {
-        AddNameDialog(
+        NameInputDialog(
             title = "Add Room",
             label = "Room name",
             initialValue = "",
+            confirmText = "Add",
             onDismiss = { showAddDialog = false },
             onConfirm = { name ->
                 onAddRoom(name)
@@ -331,6 +406,8 @@ private fun WindowListScreen(
     onBack: () -> Unit,
     onAddStandardWindow: () -> Unit,
     onAddBayWindow: () -> Unit,
+    onRenameWindow: (String, String) -> Unit,
+    onDeleteWindow: (String) -> Unit,
     onOpenWindow: (BlindWindow) -> Unit
 ) {
     AppScaffold(
@@ -356,12 +433,20 @@ private fun WindowListScreen(
                     panels = windows
                         .filter { it.parentWindowId == window.id }
                         .sortedBy { it.sortOrder },
-                    onOpenPanel = onOpenWindow
+                    onOpenPanel = onOpenWindow,
+                    onRenameWindow = onRenameWindow,
+                    onDeleteWindow = onDeleteWindow
                 )
             } else {
                 WindowCard(
                     window = window,
-                    onClick = { onOpenWindow(window) }
+                    onClick = { onOpenWindow(window) },
+                    onRename = { newName ->
+                        onRenameWindow(window.id, newName)
+                    },
+                    onDelete = {
+                        onDeleteWindow(window.id)
+                    }
                 )
             }
         }
@@ -383,11 +468,78 @@ private fun WindowListScreen(
 }
 
 @Composable
+private fun RoomCard(
+    room: Room,
+    windowCount: Int,
+    readyCount: Int,
+    onOpen: () -> Unit,
+    onRename: (String) -> Unit,
+    onDelete: () -> Unit
+) {
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpen
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = room.name,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                text = "$windowCount windows • $readyCount ready",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            EditDeleteRow(
+                onRename = { showRenameDialog = true },
+                onDelete = { showDeleteDialog = true }
+            )
+        }
+    }
+
+    if (showRenameDialog) {
+        NameInputDialog(
+            title = "Rename Room",
+            label = "Room name",
+            initialValue = room.name,
+            confirmText = "Save",
+            onDismiss = { showRenameDialog = false },
+            onConfirm = { newName ->
+                onRename(newName)
+                showRenameDialog = false
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        ConfirmDeleteDialog(
+            title = "Delete Room?",
+            message = "This will delete ${room.name} and all windows inside it.",
+            onDismiss = { showDeleteDialog = false },
+            onConfirm = {
+                onDelete()
+                showDeleteDialog = false
+            }
+        )
+    }
+}
+
+@Composable
 private fun MeasurementScreen(
     window: BlindWindow,
     room: Room,
     onBack: () -> Unit,
-    onSaveMeasurement: (WindowMeasurement) -> Unit
+    onSaveMeasurement: (WindowMeasurement) -> Unit,
+    onClearMeasurement: () -> Unit
 ) {
     var topWidth by remember { mutableStateOf(window.measurement.topWidth) }
     var middleWidth by remember { mutableStateOf(window.measurement.middleWidth) }
@@ -481,6 +633,13 @@ private fun MeasurementScreen(
             Text("Save Measurement")
         }
 
+        OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onClearMeasurement
+        ) {
+            Text("Clear Measurement")
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
@@ -489,8 +648,13 @@ private fun MeasurementScreen(
 private fun BayWindowCard(
     bayWindow: BlindWindow,
     panels: List<BlindWindow>,
-    onOpenPanel: (BlindWindow) -> Unit
+    onOpenPanel: (BlindWindow) -> Unit,
+    onRenameWindow: (String, String) -> Unit,
+    onDeleteWindow: (String) -> Unit
 ) {
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
     ElevatedCard(
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -510,21 +674,63 @@ private fun BayWindowCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            EditDeleteRow(
+                onRename = { showRenameDialog = true },
+                onDelete = { showDeleteDialog = true }
+            )
+
             panels.forEach { panel ->
                 WindowCard(
                     window = panel,
-                    onClick = { onOpenPanel(panel) }
+                    onClick = { onOpenPanel(panel) },
+                    onRename = { newName ->
+                        onRenameWindow(panel.id, newName)
+                    },
+                    onDelete = {
+                        onDeleteWindow(panel.id)
+                    }
                 )
             }
         }
+    }
+
+    if (showRenameDialog) {
+        NameInputDialog(
+            title = "Rename Bay Window",
+            label = "Window name",
+            initialValue = bayWindow.label,
+            confirmText = "Save",
+            onDismiss = { showRenameDialog = false },
+            onConfirm = { newName ->
+                onRenameWindow(bayWindow.id, newName)
+                showRenameDialog = false
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        ConfirmDeleteDialog(
+            title = "Delete Bay Window?",
+            message = "This will delete ${bayWindow.label} and all of its panels.",
+            onDismiss = { showDeleteDialog = false },
+            onConfirm = {
+                onDeleteWindow(bayWindow.id)
+                showDeleteDialog = false
+            }
+        )
     }
 }
 
 @Composable
 private fun WindowCard(
     window: BlindWindow,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onRename: (String) -> Unit,
+    onDelete: () -> Unit
 ) {
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
@@ -538,7 +744,7 @@ private fun WindowCard(
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = window.label,
@@ -550,7 +756,38 @@ private fun WindowCard(
                 text = "${window.windowType.displayName()} • ${window.status.displayName()}",
                 style = MaterialTheme.typography.bodySmall
             )
+
+            EditDeleteRow(
+                onRename = { showRenameDialog = true },
+                onDelete = { showDeleteDialog = true }
+            )
         }
+    }
+
+    if (showRenameDialog) {
+        NameInputDialog(
+            title = "Rename Window",
+            label = "Window name",
+            initialValue = window.label,
+            confirmText = "Save",
+            onDismiss = { showRenameDialog = false },
+            onConfirm = { newName ->
+                onRename(newName)
+                showRenameDialog = false
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        ConfirmDeleteDialog(
+            title = "Delete Window?",
+            message = "This will delete ${window.label}.",
+            onDismiss = { showDeleteDialog = false },
+            onConfirm = {
+                onDelete()
+                showDeleteDialog = false
+            }
+        )
     }
 }
 
@@ -885,10 +1122,43 @@ private fun EmptyState(
 }
 
 @Composable
-private fun AddNameDialog(
+private fun ConfirmDeleteDialog(
+    title: String,
+    message: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(title)
+        },
+        text = {
+            Text(message)
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm
+            ) {
+                Text("Delete")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun NameInputDialog(
     title: String,
     label: String,
     initialValue: String,
+    confirmText: String,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
@@ -916,7 +1186,7 @@ private fun AddNameDialog(
                     onConfirm(text.trim())
                 }
             ) {
-                Text("Add")
+                Text(confirmText)
             }
         },
         dismissButton = {
@@ -927,6 +1197,31 @@ private fun AddNameDialog(
             }
         }
     )
+}
+
+@Composable
+private fun EditDeleteRow(
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        OutlinedButton(
+            modifier = Modifier.weight(1f),
+            onClick = onRename
+        ) {
+            Text("Rename")
+        }
+
+        OutlinedButton(
+            modifier = Modifier.weight(1f),
+            onClick = onDelete
+        ) {
+            Text("Delete")
+        }
+    }
 }
 
 private fun WindowType.displayName(): String {

@@ -164,6 +164,54 @@ class BlindlyRepository(
         dao.insertWindows(listOf(bayParent) + panels)
     }
 
+    suspend fun renameFloor(floorId: String, name: String) {
+        dao.updateFloorName(
+            floorId = floorId,
+            name = name
+        )
+    }
+
+    suspend fun deleteFloor(floorId: String) {
+        val roomIds = dao.getRoomIdsForFloor(floorId)
+
+        if (roomIds.isNotEmpty()) {
+            dao.deleteWindowsByRoomIds(roomIds)
+        }
+
+        dao.deleteRoomsByFloorId(floorId)
+        dao.deleteFloor(floorId)
+    }
+
+    suspend fun renameRoom(roomId: String, name: String) {
+        dao.updateRoomName(
+            roomId = roomId,
+            name = name
+        )
+    }
+
+    suspend fun deleteRoom(roomId: String) {
+        dao.deleteWindowsByRoomId(roomId)
+        dao.deleteRoom(roomId)
+    }
+
+    suspend fun renameWindow(windowId: String, label: String) {
+        dao.updateWindowLabel(
+            windowId = windowId,
+            label = label
+        )
+    }
+
+    suspend fun deleteWindow(windowId: String) {
+        dao.deleteWindowAndChildren(windowId)
+    }
+
+    suspend fun clearMeasurement(windowId: String) {
+        dao.clearWindowMeasurement(
+            windowId = windowId,
+            status = WindowStatus.NOT_STARTED.name
+        )
+    }
+
     suspend fun saveMeasurement(
         window: BlindWindow,
         measurement: WindowMeasurement,

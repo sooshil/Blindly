@@ -119,4 +119,55 @@ class BlindlyViewModel(
             )
         }
     }
+
+    fun renameFloor(floorId: String, name: String) {
+        viewModelScope.launch {
+            repository.renameFloor(
+                floorId = floorId,
+                name = name
+            )
+        }
+    }
+
+    fun deleteFloor(floorId: String) {
+        viewModelScope.launch {
+            repository.deleteFloor(floorId)
+        }
+    }
+
+    fun renameRoom(roomId: String, name: String) {
+        viewModelScope.launch {
+            repository.renameRoom(
+                roomId = roomId,
+                name = name
+            )
+        }
+    }
+
+    fun deleteRoom(roomId: String) {
+        viewModelScope.launch {
+            repository.deleteRoom(roomId)
+        }
+    }
+
+    fun renameWindow(windowId: String, label: String) {
+        viewModelScope.launch {
+            repository.renameWindow(
+                windowId = windowId,
+                label = label
+            )
+        }
+    }
+
+    fun deleteWindow(windowId: String) {
+        viewModelScope.launch {
+            repository.deleteWindow(windowId)
+        }
+    }
+
+    fun clearMeasurement(windowId: String) {
+        viewModelScope.launch {
+            repository.clearMeasurement(windowId)
+        }
+    }
 }
