@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode.Companion.Screen
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import com.sukajee.blindly.core.model.Floor
 import com.sukajee.blindly.core.model.Room
 import com.sukajee.blindly.core.model.WindowStatus
 import com.sukajee.blindly.core.model.WindowType
+import com.sukajee.blindly.ui.navigation.BlindlyNavigation
 import com.sukajee.blindly.ui.viewmodel.BlindlyUiState
 import com.sukajee.blindly.ui.viewmodel.BlindlyViewModel
 
@@ -64,168 +66,21 @@ fun BlindlyApp(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-            ) {
+            Scaffold { innerPadding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(it)
+                        .padding(innerPadding)
                 ) {
-                    BlindlyRoot(viewModel = viewModel)
+                    BlindlyNavigation(viewModel = viewModel)
                 }
             }
         }
     }
 }
 
-private sealed interface Screen {
-    data object ProjectHome : Screen
-    data object Review : Screen
-    data object ProjectDetails : Screen
-    data class Rooms(val floorId: String) : Screen
-    data class Windows(val roomId: String) : Screen
-    data class Measurement(val windowId: String) : Screen
-}
-
 @Composable
-private fun BlindlyRoot(
-    viewModel: BlindlyViewModel
-) {
-    val state by viewModel.uiState.collectAsState()
-
-    var screen by remember {
-        mutableStateOf<Screen>(Screen.ProjectHome)
-    }
-
-    when (val current = screen) {
-        Screen.ProjectHome -> ProjectHomeScreen(
-            state = state,
-            onAddFloor = viewModel::addFloor,
-            onRenameFloor = viewModel::renameFloor,
-            onDeleteFloor = viewModel::deleteFloor,
-            onOpenFloor = { floor ->
-                screen = Screen.Rooms(floor.id)
-            },
-            onOpenReview = {
-                screen = Screen.Review
-            },
-            onOpenProjectDetails = {
-                screen = Screen.ProjectDetails
-            }
-        )
-
-        Screen.Review -> ReviewScreen(
-            state = state,
-            onBack = {
-                screen = Screen.ProjectHome
-            },
-            onOpenWindow = { window ->
-                screen = Screen.Measurement(window.id)
-            }
-        )
-
-        Screen.ProjectDetails -> ProjectDetailsScreen(
-            state = state,
-            onBack = {
-                screen = Screen.ProjectHome
-            },
-            onOpenWindow = { window ->
-                screen = Screen.Measurement(window.id)
-            },
-            onExportPdf = {
-                // PDF export comes next.
-                // For now, this button exists so the screen layout is ready.
-            }
-        )
-
-        is Screen.Rooms -> {
-            val floor = state.floors.firstOrNull { it.id == current.floorId }
-
-            if (floor == null) {
-                screen = Screen.ProjectHome
-            } else {
-                RoomListScreen(
-                    floor = floor,
-                    rooms = state.rooms.filter { it.floorId == floor.id },
-                    windows = state.windows,
-                    onBack = { screen = Screen.ProjectHome },
-                    onAddRoom = { roomName ->
-                        viewModel.addRoom(
-                            floorId = floor.id,
-                            name = roomName
-                        )
-                    },
-                    onRenameRoom = viewModel::renameRoom,
-                    onDeleteRoom = viewModel::deleteRoom,
-                    onOpenRoom = { room ->
-                        screen = Screen.Windows(room.id)
-                    }
-                )
-            }
-        }
-
-        is Screen.Windows -> {
-            val room = state.rooms.firstOrNull { it.id == current.roomId }
-            val floor = room?.let { r -> state.floors.firstOrNull { it.id == r.floorId } }
-
-            if (room == null || floor == null) {
-                screen = Screen.ProjectHome
-            } else {
-                WindowListScreen(
-                    floor = floor,
-                    room = room,
-                    windows = state.windows.filter { it.roomId == room.id },
-                    onBack = { screen = Screen.Rooms(room.floorId) },
-                    onAddStandardWindow = {
-                        viewModel.addStandardWindow(room.id)
-                    },
-                    onAddBayWindow = { panelCount ->
-                        viewModel.addBayWindow(
-                            roomId = room.id,
-                            panelCount = panelCount
-                        )
-                    },
-                    onRenameWindow = viewModel::renameWindow,
-                    onDeleteWindow = viewModel::deleteWindow,
-                    onOpenWindow = { window ->
-                        screen = Screen.Measurement(window.id)
-                    }
-                )
-            }
-        }
-
-        is Screen.Measurement -> {
-            val window = state.windows.firstOrNull { it.id == current.windowId }
-            val room = window?.let { w -> state.rooms.firstOrNull { it.id == w.roomId } }
-
-            if (window == null || room == null) {
-                screen = Screen.ProjectHome
-            } else {
-                MeasurementScreen(
-                    window = window,
-                    room = room,
-                    onBack = { screen = Screen.Windows(room.id) },
-                    onSaveMeasurement = { measurement ->
-                        viewModel.saveMeasurement(
-                            window = window,
-                            measurement = measurement
-                        )
-
-                        screen = Screen.Windows(room.id)
-                    },
-                    onClearMeasurement = {
-                        viewModel.clearMeasurement(window.id)
-                        screen = Screen.Windows(room.id)
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProjectHomeScreen(
+fun ProjectHomeScreen(
     state: BlindlyUiState,
     onAddFloor: (String) -> Unit,
     onRenameFloor: (String, String) -> Unit,
@@ -379,7 +234,7 @@ private fun FloorCard(
 }
 
 @Composable
-private fun RoomListScreen(
+fun RoomListScreen(
     floor: Floor,
     rooms: List<Room>,
     windows: List<BlindWindow>,
@@ -450,7 +305,7 @@ private fun RoomListScreen(
 }
 
 @Composable
-private fun WindowListScreen(
+fun WindowListScreen(
     floor: Floor,
     room: Room,
     windows: List<BlindWindow>,
@@ -596,7 +451,7 @@ private fun RoomCard(
 }
 
 @Composable
-private fun ProjectDetailsScreen(
+fun ProjectDetailsScreen(
     state: BlindlyUiState,
     onBack: () -> Unit,
     onOpenWindow: (BlindWindow) -> Unit,
@@ -946,7 +801,7 @@ private fun MeasurementLine(
 }
 
 @Composable
-private fun MeasurementScreen(
+fun MeasurementScreen(
     window: BlindWindow,
     room: Room,
     onBack: () -> Unit,
@@ -1254,7 +1109,7 @@ private fun SummaryCard(
 }
 
 @Composable
-private fun ReviewScreen(
+fun ReviewScreen(
     state: BlindlyUiState,
     onBack: () -> Unit,
     onOpenWindow: (BlindWindow) -> Unit
