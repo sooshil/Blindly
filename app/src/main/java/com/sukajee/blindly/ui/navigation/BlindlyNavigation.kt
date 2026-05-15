@@ -1,5 +1,6 @@
 package com.sukajee.blindly.ui.navigation
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -37,7 +38,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -47,6 +50,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.sukajee.blindly.core.model.WindowType
+import com.sukajee.blindly.export.ReportPdfExporter
 import com.sukajee.blindly.ui.screens.MeasurementScreen
 import com.sukajee.blindly.ui.screens.ProjectDetailsScreen
 import com.sukajee.blindly.ui.screens.ProjectHomeScreen
@@ -56,6 +60,9 @@ import com.sukajee.blindly.ui.screens.SettingsScreen
 import com.sukajee.blindly.ui.screens.WindowListScreen
 import com.sukajee.blindly.ui.viewmodel.BlindlyUiState
 import com.sukajee.blindly.ui.viewmodel.BlindlyViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,6 +70,8 @@ fun BlindlyNavigation(
     viewModel: BlindlyViewModel
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     val backStack = rememberNavBackStack(BlindlyNavKey.ProjectHomeKey)
     val currentKey = (backStack.lastOrNull() as? BlindlyNavKey) ?: BlindlyNavKey.ProjectHomeKey
@@ -313,7 +322,28 @@ fun BlindlyNavigation(
                                 backStack.add(BlindlyNavKey.MeasurementKey(window.id))
                             },
                             onExportPdf = {
-                                // PDF export comes later.
+                                coroutineScope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        ReportPdfExporter.saveToDownloads(
+                                            context = context,
+                                            state = state
+                                        )
+                                    }
+
+                                    val message = result.fold(
+                                        onSuccess = { "Saved PDF to Downloads/Blindly." },
+                                        onFailure = { error ->
+                                            error.message ?: "Unable to export PDF."
+                                        }
+                                    )
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            onPrintReport = {
+                                ReportPdfExporter.print(
+                                    context = context,
+                                    state = state
+                                )
                             }
                         )
                     }

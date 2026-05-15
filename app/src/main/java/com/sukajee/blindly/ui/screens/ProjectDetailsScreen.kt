@@ -34,7 +34,8 @@ fun ProjectDetailsScreen(
     state: BlindlyUiState,
     onBack: () -> Unit,
     onOpenWindow: (BlindWindow) -> Unit,
-    onExportPdf: () -> Unit
+    onExportPdf: () -> Unit,
+    onPrintReport: () -> Unit
 ) {
     val measurableWindows = state.windows.filter {
         it.windowType != WindowType.BAY
@@ -65,11 +66,23 @@ fun ProjectDetailsScreen(
             notStartedCount = notStartedCount
         )
 
-        Button(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            onClick = onExportPdf
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Export PDF")
+            Button(
+                modifier = Modifier.weight(1f),
+                onClick = onExportPdf
+            ) {
+                Text("Export PDF")
+            }
+
+            Button(
+                modifier = Modifier.weight(1f),
+                onClick = onPrintReport
+            ) {
+                Text("Print")
+            }
         }
 
         if (state.floors.isEmpty()) {
