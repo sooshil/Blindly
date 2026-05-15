@@ -19,7 +19,6 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.provider.MediaStore
 import com.sukajee.blindly.core.measurement.InsideMountCalculator
-import com.sukajee.blindly.core.measurement.MeasurementValidator
 import com.sukajee.blindly.core.measurement.WindowMeasurement
 import com.sukajee.blindly.core.model.BlindWindow
 import com.sukajee.blindly.core.model.Room
@@ -82,7 +81,7 @@ object ReportPdfExporter {
                 state = state
             ),
             PrintAttributes.Builder()
-                .setMediaSize(PrintAttributes.MediaSize.NA_LETTER.asLandscape())
+                .setMediaSize(PrintAttributes.MediaSize.NA_LETTER)
                 .setColorMode(PrintAttributes.COLOR_MODE_MONOCHROME)
                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                 .build()
@@ -157,8 +156,8 @@ private class ReportPrintDocumentAdapter(
 }
 
 private object ReportPdfRenderer {
-    const val PAGE_WIDTH = 792
-    const val PAGE_HEIGHT = 612
+    const val PAGE_WIDTH = 612
+    const val PAGE_HEIGHT = 792
     const val MARGIN = 36f
     const val TABLE_ROW_HEIGHT = 30f
 
@@ -167,9 +166,8 @@ private object ReportPdfRenderer {
         outputStream: OutputStream
     ) {
         val document = PdfDocument()
+        val writer = PdfPageWriter(document)
         try {
-            val writer = PdfPageWriter(document)
-
             writer.drawTitle("Blindly Measurement Report")
             writer.drawMutedText(state.project.name)
             writer.drawMutedText(
@@ -205,6 +203,7 @@ private object ReportPdfRenderer {
             writer.finish()
             document.writeTo(outputStream)
         } finally {
+            writer.finish()
             document.close()
         }
     }
@@ -333,7 +332,7 @@ private class PdfPageWriter(
 
         if (parentWindows.isEmpty()) {
             drawTableRow(
-                values = listOf("No windows added.", "", "", "", "", "")
+                values = listOf("No windows added.", "", "", "", "")
             )
         }
 
@@ -364,14 +363,13 @@ private class PdfPageWriter(
 
     private fun drawTableHeader() {
         drawTableRow(
-            values = listOf("Window", "Type", "Suggested", "Depth", "Status", "Warnings"),
+            values = listOf("Window", "Type", "Suggested (W x H)", "Depth", "Status"),
             header = true
         )
     }
 
     private fun drawWindowRow(window: BlindWindow) {
         val suggestion = InsideMountCalculator.calculate(window.measurement)
-        val warnings = MeasurementValidator.validateInsideMount(window.measurement)
 
         drawTableRow(
             values = listOf(
@@ -379,8 +377,7 @@ private class PdfPageWriter(
                 window.windowType.displayName(),
                 "${suggestion.suggestedWidth?.displayText() ?: "-"} x ${suggestion.suggestedHeight?.displayText() ?: "-"}",
                 depthText(window.measurement),
-                window.status.displayName(),
-                if (warnings.isEmpty()) "None" else warnings.joinToString("; ")
+                window.status.displayName()
             )
         )
     }
@@ -392,17 +389,22 @@ private class PdfPageWriter(
         ensureSpace(ReportPdfRenderer.TABLE_ROW_HEIGHT)
         val left = ReportPdfRenderer.MARGIN
         val tableWidth = ReportPdfRenderer.PAGE_WIDTH - ReportPdfRenderer.MARGIN * 2
-        val widths = listOf(0.18f, 0.16f, 0.15f, 0.11f, 0.13f, 0.27f).map { tableWidth * it }
+        val widths = listOf(0.25f, 0.19f, 0.22f, 0.14f, 0.20f).map { tableWidth * it }
         val top = y
         val bottom = y + ReportPdfRenderer.TABLE_ROW_HEIGHT
         val paint = if (header) boldBodyPaint else bodyPaint
+        val rowValues = values
+            .take(widths.size)
+            .let { visibleValues ->
+                visibleValues + List(widths.size - visibleValues.size) { "" }
+            }
 
         if (header) {
             canvas?.drawRect(left, top, left + tableWidth, bottom, headerFillPaint)
         }
 
         var x = left
-        values.forEachIndexed { index, value ->
+        rowValues.forEachIndexed { index, value ->
             canvas?.drawRect(x, top, x + widths[index], bottom, linePaint)
             drawText(
                 value = value,
