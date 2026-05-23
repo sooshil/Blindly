@@ -54,6 +54,7 @@ import com.sukajee.blindly.export.ReportPdfExporter
 import com.sukajee.blindly.ui.screens.MeasurementScreen
 import com.sukajee.blindly.ui.screens.ProjectDetailsScreen
 import com.sukajee.blindly.ui.screens.ProjectHomeScreen
+import com.sukajee.blindly.ui.screens.ProjectListScreen
 import com.sukajee.blindly.ui.screens.ReviewScreen
 import com.sukajee.blindly.ui.screens.RoomListScreen
 import com.sukajee.blindly.ui.screens.SettingsScreen
@@ -73,7 +74,7 @@ fun BlindlyNavigation(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    val backStack = rememberNavBackStack(BlindlyNavKey.ProjectHomeKey)
+    val backStack = rememberNavBackStack(BlindlyNavKey.ProjectListKey)
     val currentKey = (backStack.lastOrNull() as? BlindlyNavKey) ?: BlindlyNavKey.ProjectHomeKey
     val chrome = currentKey.screenChrome(state)
     val showBottomBar = currentKey.isTopLevelDestination()
@@ -93,6 +94,18 @@ fun BlindlyNavigation(
             backStack.add(destination)
         } else {
             backStack[0] = destination
+        }
+    }
+
+    fun navigateToProjectList() {
+        while (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+
+        if (backStack.isEmpty()) {
+            backStack.add(BlindlyNavKey.ProjectListKey)
+        } else {
+            backStack[0] = BlindlyNavKey.ProjectListKey
         }
     }
 
@@ -289,6 +302,20 @@ fun BlindlyNavigation(
                             )
                 },
                 entryProvider = entryProvider {
+                    entry<BlindlyNavKey.ProjectListKey> {
+                        ProjectListScreen(
+                            projects = state.projects,
+                            selectedProjectId = state.selectedProjectId,
+                            onAddProject = viewModel::addProject,
+                            onRenameProject = viewModel::renameProject,
+                            onDeleteProject = viewModel::deleteProject,
+                            onOpenProject = { project ->
+                                viewModel.selectProject(project.id)
+                                navigateToTopLevel(BlindlyNavKey.ProjectHomeKey)
+                            }
+                        )
+                    }
+
                     entry<BlindlyNavKey.ProjectHomeKey> {
                         ProjectHomeScreen(
                             state = state,
@@ -300,6 +327,9 @@ fun BlindlyNavigation(
                             },
                             onOpenReview = {
                                 backStack.add(BlindlyNavKey.ReviewKey)
+                            },
+                            onSwitchProject = {
+                                navigateToProjectList()
                             }
                         )
                     }
@@ -591,6 +621,12 @@ private fun BlindlyNavKey.isTopLevelDestination(): Boolean {
 
 private fun BlindlyNavKey.screenChrome(state: BlindlyUiState): ScreenChrome {
     return when (this) {
+        BlindlyNavKey.ProjectListKey -> ScreenChrome(
+            title = "Projects",
+            subtitle = "Homes and jobs",
+            canNavigateBack = false
+        )
+
         BlindlyNavKey.ProjectHomeKey -> ScreenChrome(
             title = "Blindly",
             subtitle = state.project.name,

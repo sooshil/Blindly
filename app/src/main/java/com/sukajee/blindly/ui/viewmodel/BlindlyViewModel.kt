@@ -11,12 +11,17 @@ import com.sukajee.blindly.core.model.Room
 import com.sukajee.blindly.core.model.WindowStatus
 import com.sukajee.blindly.data.repository.BlindlyRepository
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class BlindlyUiState(
+    val projects: List<Project> = emptyList(),
+    val selectedProjectId: String? = null,
     val project: Project = Project(
         id = "default-project",
         name = "My Home"
@@ -30,13 +35,43 @@ class BlindlyViewModel(
     private val repository: BlindlyRepository
 ) : ViewModel() {
 
-    val uiState: StateFlow<BlindlyUiState> = repository.state
-        .map { databaseState ->
-            BlindlyUiState(
-                floors = databaseState.floors,
-                rooms = databaseState.rooms,
-                windows = databaseState.windows
-            )
+    private val selectedProjectId = MutableStateFlow<String?>(null)
+
+    val uiState: StateFlow<BlindlyUiState> = combine(
+        repository.state,
+        selectedProjectId
+    ) { databaseState, selectedId ->
+        val selectedProject = databaseState.projects.firstOrNull { it.id == selectedId }
+            ?: databaseState.projects.firstOrNull()
+            ?: BlindlyUiState().project
+
+        val projectFloors = databaseState.floors
+            .filter { it.projectId == selectedProject.id }
+            .sortedBy { it.sortOrder }
+        val floorIds = projectFloors.map { it.id }.toSet()
+        val projectRooms = databaseState.rooms
+            .filter { it.floorId in floorIds }
+            .sortedBy { it.sortOrder }
+        val roomIds = projectRooms.map { it.id }.toSet()
+        val projectWindows = databaseState.windows
+            .filter { it.roomId in roomIds }
+            .sortedBy { it.sortOrder }
+
+        BlindlyUiState(
+            projects = databaseState.projects,
+            selectedProjectId = selectedProject.id.takeIf { databaseState.projects.isNotEmpty() },
+            project = selectedProject,
+            floors = projectFloors,
+            rooms = projectRooms,
+            windows = projectWindows
+        )
+    }
+        .map { uiState ->
+            if (selectedProjectId.value == null && uiState.selectedProjectId != null) {
+                selectedProjectId.value = uiState.selectedProjectId
+            }
+
+            uiState
         }
         .stateIn(
             scope = viewModelScope,
@@ -50,9 +85,42 @@ class BlindlyViewModel(
         }
     }
 
+    fun selectProject(projectId: String) {
+        selectedProjectId.value = projectId
+    }
+
+    fun addProject(name: String) {
+        viewModelScope.launch {
+            val projectId = repository.addProject(
+                name = name,
+                currentProjectCount = uiState.value.projects.size
+            )
+            selectedProjectId.value = projectId
+        }
+    }
+
+    fun renameProject(projectId: String, name: String) {
+        viewModelScope.launch {
+            repository.renameProject(
+                projectId = projectId,
+                name = name
+            )
+        }
+    }
+
+    fun deleteProject(projectId: String) {
+        viewModelScope.launch {
+            repository.deleteProject(projectId)
+            selectedProjectId.update { currentId ->
+                if (currentId == projectId) null else currentId
+            }
+        }
+    }
+
     fun addFloor(name: String) {
         viewModelScope.launch {
             repository.addFloor(
+                projectId = uiState.value.project.id,
                 name = name,
                 currentFloorCount = uiState.value.floors.size
             )

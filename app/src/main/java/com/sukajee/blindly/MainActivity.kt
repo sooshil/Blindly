@@ -21,7 +21,9 @@ class MainActivity : ComponentActivity() {
             applicationContext,
             BlindlyDatabase::class.java,
             "blindly.db"
-        ).build()
+        )
+            .addMigrations(BlindlyDatabase.MIGRATION_1_2)
+            .build()
     }
 
     private val repository by lazy {
