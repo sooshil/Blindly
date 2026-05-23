@@ -6,12 +6,15 @@ import com.sukajee.blindly.core.model.BlindType
 import com.sukajee.blindly.core.model.BlindWindow
 import com.sukajee.blindly.core.model.Floor
 import com.sukajee.blindly.core.model.MountType
+import com.sukajee.blindly.core.model.Project
 import com.sukajee.blindly.core.model.Room
 import com.sukajee.blindly.core.model.RoomType
 import com.sukajee.blindly.core.model.WindowStatus
 import com.sukajee.blindly.core.model.WindowType
 import com.sukajee.blindly.data.local.dao.BlindlyDao
+import com.sukajee.blindly.data.local.database.BlindlyDatabase
 import com.sukajee.blindly.data.local.entity.FloorEntity
+import com.sukajee.blindly.data.local.entity.ProjectEntity
 import com.sukajee.blindly.data.local.entity.RoomEntity
 import com.sukajee.blindly.data.local.entity.WindowEntity
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 data class BlindlyDatabaseState(
+    val projects: List<Project> = emptyList(),
     val floors: List<Floor> = emptyList(),
     val rooms: List<Room> = emptyList(),
     val windows: List<BlindWindow> = emptyList()
@@ -29,11 +33,13 @@ class BlindlyRepository(
     private val dao: BlindlyDao
 ) {
     val state: Flow<BlindlyDatabaseState> = combine(
+        dao.observeProjects().map { projects -> projects.map { it.toDomain() } },
         dao.observeFloors().map { floors -> floors.map { it.toDomain() } },
         dao.observeRooms().map { rooms -> rooms.map { it.toDomain() } },
         dao.observeWindows().map { windows -> windows.map { it.toDomain() } }
-    ) { floors, rooms, windows ->
+    ) { projects, floors, rooms, windows ->
         BlindlyDatabaseState(
+            projects = projects,
             floors = floors,
             rooms = rooms,
             windows = windows
@@ -41,10 +47,67 @@ class BlindlyRepository(
     }
 
     suspend fun seedDefaultsIfNeeded() {
-        if (dao.getFloorCount() == 0) {
+        if (dao.getProjectCount() == 0) {
+            val projectId = BlindlyDatabase.DEFAULT_PROJECT_ID
+            dao.insertProject(
+                ProjectEntity(
+                    id = projectId,
+                    name = "My Home",
+                    sortOrder = 0
+                )
+            )
+            seedDefaultFloorsIfNeeded(projectId)
+        }
+    }
+
+    suspend fun addProject(
+        name: String,
+        currentProjectCount: Int
+    ): String {
+        val projectId = newId()
+        dao.insertProject(
+            ProjectEntity(
+                id = projectId,
+                name = name,
+                sortOrder = currentProjectCount
+            )
+        )
+        seedDefaultFloorsIfNeeded(projectId)
+        return projectId
+    }
+
+    suspend fun renameProject(projectId: String, name: String) {
+        dao.updateProjectName(
+            projectId = projectId,
+            name = name
+        )
+    }
+
+    suspend fun deleteProject(projectId: String) {
+        val floorIds = dao.getFloorIdsForProject(projectId)
+        val roomIds = if (floorIds.isEmpty()) {
+            emptyList()
+        } else {
+            dao.getRoomIdsForFloors(floorIds)
+        }
+
+        if (roomIds.isNotEmpty()) {
+            dao.deleteWindowsByRoomIds(roomIds)
+        }
+
+        floorIds.forEach { floorId ->
+            dao.deleteRoomsByFloorId(floorId)
+        }
+        dao.deleteFloorsByProjectId(projectId)
+        dao.deleteProject(projectId)
+    }
+
+    private suspend fun seedDefaultFloorsIfNeeded(projectId: String) {
+        if (dao.getFloorCountForProject(projectId) == 0) {
             dao.insertFloor(
                 FloorEntity(
                     id = newId(),
+                    projectId = projectId,
                     name = "First Floor",
                     sortOrder = 0
                 )
@@ -53,6 +116,7 @@ class BlindlyRepository(
             dao.insertFloor(
                 FloorEntity(
                     id = newId(),
+                    projectId = projectId,
                     name = "Second Floor",
                     sortOrder = 1
                 )
@@ -60,10 +124,15 @@ class BlindlyRepository(
         }
     }
 
-    suspend fun addFloor(name: String, currentFloorCount: Int) {
+    suspend fun addFloor(
+        projectId: String,
+        name: String,
+        currentFloorCount: Int
+    ) {
         dao.insertFloor(
             FloorEntity(
                 id = newId(),
+                projectId = projectId,
                 name = name,
                 sortOrder = currentFloorCount
             )
@@ -254,9 +323,16 @@ class BlindlyRepository(
     private fun FloorEntity.toDomain(): Floor {
         return Floor(
             id = id,
-            projectId = "default-project",
+            projectId = projectId,
             name = name,
             sortOrder = sortOrder
+        )
+    }
+
+    private fun ProjectEntity.toDomain(): Project {
+        return Project(
+            id = id,
+            name = name
         )
     }
 

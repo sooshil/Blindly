@@ -1,6 +1,4 @@
 package com.sukajee.blindly.ui.screens
-
-import android.R.attr.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +37,7 @@ fun ProjectHomeScreen(
     onDeleteFloor: (String) -> Unit,
     onOpenFloor: (Floor) -> Unit,
     onOpenReview: () -> Unit,
+    onSwitchProject: () -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -63,6 +62,13 @@ fun ProjectHomeScreen(
             onClick = onOpenReview
         ) {
             Text("Review Measurements")
+        }
+
+        OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onSwitchProject
+        ) {
+            Text("Switch Project")
         }
 
         SectionTitle("Floors")

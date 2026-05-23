@@ -6,6 +6,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed interface BlindlyNavKey : NavKey {
     @Serializable
+    data object ProjectListKey : BlindlyNavKey
+
+    @Serializable
     data object ProjectHomeKey : BlindlyNavKey
 
     @Serializable

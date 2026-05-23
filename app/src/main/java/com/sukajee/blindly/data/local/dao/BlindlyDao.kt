@@ -6,12 +6,16 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.sukajee.blindly.data.local.entity.FloorEntity
+import com.sukajee.blindly.data.local.entity.ProjectEntity
 import com.sukajee.blindly.data.local.entity.RoomEntity
 import com.sukajee.blindly.data.local.entity.WindowEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BlindlyDao {
+
+    @Query("SELECT * FROM projects ORDER BY sortOrder ASC")
+    fun observeProjects(): Flow<List<ProjectEntity>>
 
     @Query("SELECT * FROM floors ORDER BY sortOrder ASC")
     fun observeFloors(): Flow<List<FloorEntity>>
@@ -21,6 +25,9 @@ interface BlindlyDao {
 
     @Query("SELECT * FROM windows ORDER BY sortOrder ASC")
     fun observeWindows(): Flow<List<WindowEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProject(project: ProjectEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFloor(floor: FloorEntity)
@@ -37,8 +44,23 @@ interface BlindlyDao {
     @Update
     suspend fun updateWindow(window: WindowEntity)
 
-    @Query("SELECT COUNT(*) FROM floors")
-    suspend fun getFloorCount(): Int
+    @Query("SELECT COUNT(*) FROM projects")
+    suspend fun getProjectCount(): Int
+
+    @Query("SELECT COUNT(*) FROM floors WHERE projectId = :projectId")
+    suspend fun getFloorCountForProject(projectId: String): Int
+
+    @Query("UPDATE projects SET name = :name WHERE id = :projectId")
+    suspend fun updateProjectName(projectId: String, name: String)
+
+    @Query("DELETE FROM projects WHERE id = :projectId")
+    suspend fun deleteProject(projectId: String)
+
+    @Query("SELECT id FROM floors WHERE projectId = :projectId")
+    suspend fun getFloorIdsForProject(projectId: String): List<String>
+
+    @Query("DELETE FROM floors WHERE projectId = :projectId")
+    suspend fun deleteFloorsByProjectId(projectId: String)
 
     @Query("UPDATE floors SET name = :name WHERE id = :floorId")
     suspend fun updateFloorName(floorId: String, name: String)
@@ -48,6 +70,9 @@ interface BlindlyDao {
 
     @Query("SELECT id FROM rooms WHERE floorId = :floorId")
     suspend fun getRoomIdsForFloor(floorId: String): List<String>
+
+    @Query("SELECT id FROM rooms WHERE floorId IN (:floorIds)")
+    suspend fun getRoomIdsForFloors(floorIds: List<String>): List<String>
 
     @Query("DELETE FROM rooms WHERE floorId = :floorId")
     suspend fun deleteRoomsByFloorId(floorId: String)
